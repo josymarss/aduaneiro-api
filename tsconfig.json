@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "ES2024", "module": "NodeNext", "moduleResolution": "NodeNext", "lib": ["ES2024"],
     "strict": true, "noEmit": true, "allowImportingTsExtensions": true, "erasableSyntaxOnly": true,
-    "verbatimModuleSyntax": true, "resolveJsonModule": true, "skipLibCheck": true, "types": ["node"]
+    "verbatimModuleSyntax": true, "resolveJsonModule": true, "skipLibCheck": true, "types": ["node"], "typeRoots": ["./node_modules/@types"]
   },
   "include": ["src", "test", "scripts"]
 }

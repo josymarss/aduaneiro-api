@@ -2,7 +2,7 @@
 
 Backend do [aduaneiro-frontend](https://github.com/josymarss/aduaneiro-frontend): Pauta Aduaneira, cálculo de imposições, assistente, processos e documentos.
 
-Node 24 (executa TypeScript directamente), Fastify 5 e SQLite (`node:sqlite`). Não precisa de base de dados externa.
+Node 24 (executa TypeScript directamente), Fastify 5 e SQLite. Em local usa um ficheiro; em produção, no Vercel, usa [Turso](https://turso.tech) (SQLite alojado).
 
 ## Correr
 
@@ -26,8 +26,18 @@ npm run typecheck
 Copie `.env.example` para `.env`. Tudo é opcional em local.
 
 - `OPENAI_API_KEY`: com chave, a IA lê a mensagem e a factura. Sem chave, ou se o serviço falhar, responde o motor de regras local. O cálculo e os códigos são sempre validados aqui, nunca pelo modelo.
-- `BASE_DADOS`: ficheiro SQLite. Em produção tem de ficar num disco persistente.
-- `COOKIE_SEGURO=true` e `HOST=0.0.0.0` em produção, atrás de HTTPS.
+- `BASE_DADOS`: ficheiro SQLite, em local ou num servidor com disco persistente.
+- `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN`: base de dados alojada. Quando existem, substituem `BASE_DADOS`. Obrigatórias no Vercel, onde o disco é temporário.
+- `COOKIE_SEGURO=true` e `HOST=0.0.0.0` num servidor próprio, atrás de HTTPS. No Vercel o cookie já é seguro.
+
+## Produção no Vercel
+
+1. Importe este repositório no Vercel. O `vercel.json` já escolhe o Fastify.
+2. No projecto, em Storage, ligue uma base de dados Turso. As duas variáveis `TURSO_*` são criadas pela integração e as tabelas no primeiro pedido.
+3. Opcional: acrescente `OPENAI_API_KEY`. Faça novo deploy e confirme que `/v1/saude` responde.
+4. No projecto do `aduaneiro-frontend`, defina `API_URL` com o endereço desta API (sem `/v1`) e faça novo deploy.
+
+No Vercel cada pedido está limitado a 4,5 MB, por isso facturas maiores são recusadas. Os limites de tentativas são contados por instância.
 
 ## Organização
 
@@ -40,7 +50,7 @@ Copie `.env.example` para `.env`. Tudo é opcional em local.
 | `src/documentos/` | Documento Único, simulação, licença, instruções e lista, em PDF e DOCX |
 | `src/processos.ts` | Processos, alertas e painel |
 | `src/demo.ts` | Conta de demonstração isolada, apagada ao fim de 7 dias |
-| `src/app.ts` | Rotas HTTP |
+| `src/rotas.ts` | Rotas HTTP |
 
 ## Dados e limites
 

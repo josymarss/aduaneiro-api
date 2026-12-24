@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import type { ItemEntrada, Operacao } from "./calculo.ts";
-import { agora, correr, id } from "./db.ts";
+import { agora, id, lote, type Comando } from "./db.ts";
 import { construir } from "./documentos/modelo.ts";
-import { criar, obter, registar, type Estado } from "./processos.ts";
+import { comandosCriar, evento, obter, type Estado } from "./processos.ts";
 import { cifrarSenha } from "./seguranca.ts";
 
 /** Dados inventados, só para estudo. Cada visitante recebe a sua cópia. */
@@ -27,27 +27,39 @@ const casos: Caso[] = [
 ];
 
 export async function criarDemonstracao(): Promise<string> {
-  correr("DELETE FROM organizacoes WHERE demo = 1 AND criado_em < ?", new Date(Date.now() - 7 * 864e5).toISOString());
+  const limite = new Date(Date.now() - 7 * 864e5).toISOString();
+  const antigas = "(SELECT id FROM organizacoes WHERE demo = 1 AND criado_em < ?)";
+  // Apaga dependentes à mão: nem todas as bases SQLite alojadas aplicam ON DELETE CASCADE.
+  const comandos: Comando[] = [
+    [`DELETE FROM sessoes WHERE utilizador_id IN (SELECT id FROM utilizadores WHERE org_id IN ${antigas})`, limite],
+    [`DELETE FROM eventos WHERE processo_id IN (SELECT id FROM processos WHERE org_id IN ${antigas})`, limite],
+    ...["documentos", "processos", "clientes", "taxas", "utilizadores"].map((t): Comando => [`DELETE FROM ${t} WHERE org_id IN ${antigas}`, limite]),
+    ["DELETE FROM organizacoes WHERE demo = 1 AND criado_em < ?", limite],
+  ];
   const org = id(), utilizador = id(), quando = agora();
   const senha = await cifrarSenha(randomBytes(24).toString("hex"));
-  correr("INSERT INTO organizacoes VALUES (?,?,?,?,?,1,?)", org, "Despachos Exemplo (demonstração)", "5000000000", "Luanda", "EX-000", quando);
-  correr("INSERT INTO utilizadores VALUES (?,?,?,?,?,'[]',0,?)", utilizador, org, "Visitante", `visitante-${utilizador.slice(0, 8)}@demonstracao.invalid`, senha, quando);
-  const ids = clientes.map(([nome, nif]) => { const c = id(); correr("INSERT INTO clientes (id, org_id, nome, nif, endereco, criado_em) VALUES (?,?,?,?,?,?)", c, org, nome, nif, "Luanda", quando); return c; });
+  comandos.push(["INSERT INTO organizacoes VALUES (?,?,?,?,?,1,?)", org, "Despachos Exemplo (demonstração)", "5000000000", "Luanda", "EX-000", quando]);
+  comandos.push(["INSERT INTO utilizadores VALUES (?,?,?,?,?,'[]',0,?)", utilizador, org, "Visitante", `visitante-${utilizador.slice(0, 8)}@demonstracao.invalid`, senha, quando]);
+  const ids = clientes.map(([nome, nif]) => { const c = id(); comandos.push(["INSERT INTO clientes (id, org_id, nome, nif, endereco, criado_em) VALUES (?,?,?,?,?,?)", c, org, nome, nif, "Luanda", quando]); return c; });
   const hoje = new Date();
+  const comDocumento: Array<{ pid: string; caso: Caso; criado: Date }> = [];
   for (const c of casos) {
     const criado = c.mes === 0 ? new Date(hoje.getTime() - 3600_000 * (3 + casos.indexOf(c))) : new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - c.mes, 8, 9));
-    const pid = criar(org, {
+    const { id: pid, comandos: novos } = comandosCriar(org, {
       titulo: c.titulo, cliente_id: ids[c.cliente], fornecedor: "Fornecedor de exemplo", chegada: c.chegadaHa === undefined ? null : new Date(hoje.getTime() - c.chegadaHa * 864e5).toISOString(),
       transporte: c.estado === "rascunho" ? {} : { documento: `BL-EXEMPLO-${c.mes}${c.cliente}`, meio: "Navio de exemplo", volumes: "1" },
       operacao: { regime: "IM4", via: c.via ?? "maritima", incoterm: "FOB", moeda: "USD", cambio: CAMBIO_EXEMPLO, frete: c.frete, seguro: c.seguro, outrasDespesas: 0, origem: c.origem, estancia: c.estancia ?? "AOLAD", itens: c.itens },
-    }, { criado: criado.toISOString(), estado: c.estado, canal: c.canal ?? null, recebidos: c.docs });
-    if (c.canal) registar(pid, `Canal ${c.canal} atribuído`, criado.toISOString());
-    if (c.estado === "concluido") registar(pid, "Estado: Desalfandegado", criado.toISOString());
-    if (["Leite em pó", "Carapau congelado"].includes(c.titulo)) {
-      const p = obter(org, pid)!;
-      const doc = construir("du", p.simulacao, { importador: { nome: clientes[c.cliente][0], nif: clientes[c.cliente][1] }, fornecedor: p.fornecedor, transporte: p.transporte, recebidos: p.recebidos, despachante: { nome: "Despachos Exemplo", cedula: "EX-000" } }, p.referencia, criado);
-      correr("INSERT INTO documentos VALUES (?,?,?,?,?,?,?,?)", id(), org, pid, "du", `${doc.titulo}: ${c.titulo}`, p.referencia, JSON.stringify(doc), criado.toISOString());
-    }
+    }, {}, { criado: criado.toISOString(), estado: c.estado, canal: c.canal ?? null, recebidos: c.docs });
+    comandos.push(...novos);
+    if (c.canal) comandos.push(evento(pid, `Canal ${c.canal} atribuído`, criado.toISOString()));
+    if (c.estado === "concluido") comandos.push(evento(pid, "Estado: Desalfandegado", criado.toISOString()));
+    if (["Leite em pó", "Carapau congelado"].includes(c.titulo)) comDocumento.push({ pid, caso: c, criado });
   }
+  await lote(comandos);
+  await lote(await Promise.all(comDocumento.map(async ({ pid, caso: c, criado }): Promise<Comando> => {
+    const p = (await obter(org, pid))!;
+    const doc = construir("du", p.simulacao, { importador: { nome: clientes[c.cliente][0], nif: clientes[c.cliente][1] }, fornecedor: p.fornecedor, transporte: p.transporte, recebidos: p.recebidos, despachante: { nome: "Despachos Exemplo", cedula: "EX-000" } }, p.referencia, criado);
+    return ["INSERT INTO documentos VALUES (?,?,?,?,?,?,?,?)", id(), org, pid, "du", `${doc.titulo}: ${c.titulo}`, p.referencia, JSON.stringify(doc), criado.toISOString()];
+  })));
   return utilizador;
 }

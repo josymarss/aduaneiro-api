@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import catalogoJson from "../data/catalogo.json" with { type: "json" };
+import iecJson from "../data/iec.json" with { type: "json" };
+import pautaJson from "../data/pauta.json" with { type: "json" };
 import { termos } from "./texto.ts";
-
-const ler = (f: string) => JSON.parse(readFileSync(join(import.meta.dirname, "..", "data", f), "utf8"));
 
 type LinhaOficial = { codigo: string; descricao: string; posicao: string; subposicao: string; unidade: string; direitos: number | null };
 type LinhaIec = { codigo: string; descricao: string; taxa: number };
@@ -24,9 +23,9 @@ export type Artigo = {
   sinonimos: string[];
 };
 
-const oficial: LinhaOficial[] = ler("pauta.json");
-const iec: LinhaIec[] = ler("iec.json");
-const catalogo: { itens: LinhaCatalogo[]; sinonimosPauta: Record<string, string> } = ler("catalogo.json");
+const oficial: LinhaOficial[] = pautaJson;
+const iec: LinhaIec[] = iecJson;
+const catalogo: { itens: LinhaCatalogo[]; sinonimosPauta: Record<string, string> } = catalogoJson;
 
 /** Taxas publicadas por fontes secundárias (não lidas na Pauta oficial): exigem confirmação. */
 const secundarias: Record<string, number> = { "7326.90": 40, "7308.90": 50, "8479.89": 0, "8517.13": 2 };

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 process.env.BASE_DADOS = ":memory:";
 delete process.env.OPENAI_API_KEY;
-const { criarApp } = await import("../src/app.ts");
+const { criarApp } = await import("../src/rotas.ts");
 const app = criarApp();
 const conta = async (caminho: string, payload?: object) => { const r = await app.inject({ method: "POST", url: caminho, payload }); assert.ok(r.statusCode < 300, r.body); return String(r.headers["set-cookie"]).split(";")[0]; };
 const pedir = async (cookie: string, method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, payload?: object) => { const r = await app.inject({ method, url, headers: { cookie }, payload }); return { r, j: r.headers["content-type"]?.toString().includes("json") ? r.json() : null }; };
@@ -53,4 +53,21 @@ test("dados inválidos devolvem erros legíveis", async () => {
   const c = await conta("/v1/auth/demo");
   assert.equal((await pedir(c, "POST", "/v1/calculo", { ...operacao, itens: [] })).r.statusCode, 400);
   assert.equal((await pedir(c, "POST", "/v1/calculo", { ...operacao, itens: [{ ...operacao.itens[0], codigo: "1006.99.99" }] })).r.statusCode, 422);
+});
+test("processos criados ao mesmo tempo recebem referências diferentes", async () => {
+  const c = await conta("/v1/auth/registar", { nome: "Eva Teste", email: "eva@exemplo.test", senha: "senha-de-teste-3" });
+  await Promise.all(Array.from({ length: 5 }, () => pedir(c, "POST", "/v1/processos", { titulo: "Arroz", operacao })));
+  const { j } = await pedir(c, "GET", "/v1/processos");
+  assert.deepEqual(j.processos.map((p: { referencia: string }) => p.referencia.slice(-4)).sort(), ["0001", "0002", "0003", "0004", "0005"]);
+});
+test("eliminar cliente mantém o processo; eliminar processo leva os documentos", async () => {
+  const c = await conta("/v1/auth/registar", { nome: "Ivo Teste", email: "ivo@exemplo.test", senha: "senha-de-teste-4" });
+  const { j: cli } = await pedir(c, "POST", "/v1/clientes", { nome: "Cliente" });
+  const { j: p } = await pedir(c, "POST", "/v1/processos", { titulo: "Arroz", operacao, cliente_id: cli.id });
+  await pedir(c, "POST", "/v1/documentos", { tipo: "du", processo_id: p.id });
+  await pedir(c, "DELETE", `/v1/clientes/${cli.id}`);
+  assert.equal((await pedir(c, "GET", `/v1/processos/${p.id}`)).j.cliente_id, null);
+  await pedir(c, "DELETE", `/v1/processos/${p.id}`);
+  assert.equal((await pedir(c, "GET", `/v1/processos/${p.id}`)).r.statusCode, 404);
+  assert.equal((await pedir(c, "GET", "/v1/documentos")).j.documentos.length, 0);
 });

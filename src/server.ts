@@ -1,6 +1,8 @@
-import { criarApp } from "./app.ts";
+import type { FastifyInstance } from "fastify";
+import { criarApp } from "./rotas.ts";
 
-const app = criarApp(true);
+// O Vercel só reconhece como entrada um ficheiro que importe "fastify".
+const app: FastifyInstance = criarApp(true);
 const port = Number(process.env.PORT || 4000);
 const host = process.env.HOST || "127.0.0.1";
 await app.listen({ port, host });

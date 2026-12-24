@@ -7,13 +7,13 @@ import { responder } from "./assistente/index.ts";
 import { iaDisponivel } from "./assistente/openai.ts";
 import { calcular, ErroNegocio } from "./calculo.ts";
 import { obterCambio } from "./cambio.ts";
-import { agora, correr, id, transacao, um, varios } from "./db.ts";
+import { agora, correr, ErroBaseDados, id, lote, um, varios, type Comando } from "./db.ts";
 import { criarDemonstracao } from "./demo.ts";
 import { gerarDocx } from "./documentos/docx.ts";
 import { construir, tiposDocumento, type Documento, type Partes, type TipoDocumento } from "./documentos/modelo.ts";
 import { gerarPdf } from "./documentos/pdf.ts";
 import { cobertura, formatarCodigo, pesquisar, resolverCodigo, todos, type Artigo } from "./pauta.ts";
-import { alertas, atualizar, canais, criar, estados, eventosDe, listar, obter, painel, registar, taxasDaOrg } from "./processos.ts";
+import { alertas, atualizar, canais, criar, estados, eventosDe, evento, listar, obter, painel, taxasDaOrg } from "./processos.ts";
 import { codigosEstancia, codigosIncoterm, codigosRegime, codigosVia, estancias, incoterms, moedas, paises, regimes, restricoes, taxaIva, vias } from "./regras.ts";
 import { abrirSessao, cifrarSenha, conferirSenha, fecharSessao, limitar, utilizadorAtual, type Utilizador } from "./seguranca.ts";
 
@@ -45,7 +45,7 @@ const extraccao = z.object({
 const cliente = z.object({ nome: texto(160, 2), nif: texto(20).default(""), email: z.union([z.literal(""), z.email()]).default(""), telefone: texto(30).default(""), endereco: texto(200).default("") });
 
 const publico = (u: Utilizador) => ({ id: u.id, nome: u.nome, email: u.email, demo: !!u.demo, visita: !!u.visita, licoes: JSON.parse(u.licoes) as string[], organizacao: { nome: u.org_nome, nif: u.nif, endereco: u.endereco, cedula: u.cedula } });
-const detalhe = (a: Artigo, taxas: ReturnType<typeof taxasDaOrg>) => {
+const detalhe = (a: Artigo, taxas: Awaited<ReturnType<typeof taxasDaOrg>>) => {
   const t = taxas[a.codigo];
   return { ...a, direitos: t?.direitos ?? a.direitos, fonteDireitos: t?.direitos != null ? "utilizador" : a.fonteDireitos, iec: t?.iec ?? a.iec, iva: taxaIva(a, false), restricoes: restricoes(a) };
 };
@@ -60,6 +60,7 @@ export function criarApp(registo = false) {
       return resposta.code(400).send({ erro: `Dados inválidos em «${i.path.join(".") || "pedido"}»: ${i.message}` });
     }
     if (erro instanceof ErroNegocio) return resposta.code(422).send({ erro: erro.message });
+    if (erro instanceof ErroBaseDados) { console.error(erro.message); return resposta.code(503).send({ erro: "Serviço ainda sem base de dados configurada." }); }
     if (erro instanceof ErroHttp) return resposta.code(erro.estado).send({ erro: erro.message });
     if (erro.statusCode && erro.statusCode < 500) return resposta.code(erro.statusCode).send({ erro: erro.statusCode === 413 ? "O ficheiro excede 10 MB." : "Pedido inválido." });
     console.error(pedido.method, pedido.url, erro);
@@ -67,7 +68,7 @@ export function criarApp(registo = false) {
   });
   app.setNotFoundHandler((_, r) => r.code(404).send({ erro: "Recurso inexistente." }));
 
-  const exigir = (p: FastifyRequest) => { const u = utilizadorAtual(p); if (!u) throw new ErroHttp(401, "Inicie sessão para continuar."); return u; };
+  const exigir = async (p: FastifyRequest) => { const u = await utilizadorAtual(p); if (!u) throw new ErroHttp(401, "Inicie sessão para continuar."); return u; };
   const travar = (chave: string, n: number, s: number) => { if (!limitar(chave, n, s)) throw new ErroHttp(429, "Demasiados pedidos. Aguarde um pouco."); };
   const pid = (p: FastifyRequest) => (p.params as { id: string }).id;
 
@@ -82,13 +83,13 @@ export function criarApp(registo = false) {
     const d = z.object({ nome: texto(120, 2), email: z.email().max(200), senha: z.string().min(8, "Use pelo menos 8 caracteres").max(200), empresa: texto(160).default("") }).parse(p.body);
     const email = d.email.toLowerCase();
     const senha = await cifrarSenha(d.senha);
-    if (um("SELECT 1 FROM utilizadores WHERE email = ?", email)) throw new ErroHttp(409, "Já existe uma conta com este email.");
+    if (await um("SELECT 1 FROM utilizadores WHERE email = ?", email)) throw new ErroHttp(409, "Já existe uma conta com este email.");
     const org = id(), u = id();
-    transacao(() => {
-      correr("INSERT INTO organizacoes (id, nome, criado_em) VALUES (?,?,?)", org, d.empresa || d.nome, agora());
-      correr("INSERT INTO utilizadores (id, org_id, nome, email, senha, criado_em) VALUES (?,?,?,?,?,?)", u, org, d.nome, email, senha, agora());
-    });
-    abrirSessao(r, u);
+    await lote([
+      ["INSERT INTO organizacoes (id, nome, criado_em) VALUES (?,?,?)", org, d.empresa || d.nome, agora()],
+      ["INSERT INTO utilizadores (id, org_id, nome, email, senha, criado_em) VALUES (?,?,?,?,?,?)", u, org, d.nome, email, senha, agora()],
+    ]);
+    await abrirSessao(r, u);
     return r.code(201).send({ ok: true });
   });
   app.post("/v1/auth/entrar", async (p, r) => {
@@ -96,62 +97,62 @@ export function criarApp(registo = false) {
     const email = d.email.trim().toLowerCase();
     travar(`entrar:${email}`, 10, 900);
     travar(`entrar:${p.ip}`, 100, 900);
-    const u = um<{ id: string; senha: string }>("SELECT id, senha FROM utilizadores WHERE email = ?", email);
+    const u = await um<{ id: string; senha: string }>("SELECT id, senha FROM utilizadores WHERE email = ?", email);
     // Compara sempre, para o tempo de resposta não revelar se o email existe.
     const certo = await conferirSenha(d.senha, u?.senha ?? `${"00".repeat(16)}:${"00".repeat(64)}`);
     if (!u || !certo) throw new ErroHttp(401, "Email ou palavra-passe incorrectos.");
-    abrirSessao(r, u.id);
+    await abrirSessao(r, u.id);
     return { ok: true };
   });
-  app.post("/v1/auth/demo", async (p, r) => { travar(`demo:${p.ip}`, 30, 3600); abrirSessao(r, await criarDemonstracao()); return { ok: true }; });
-  app.post("/v1/auth/sair", (p, r) => { fecharSessao(p, r); return r.send({ ok: true }); });
-  app.get("/v1/eu", (p) => publico(exigir(p)));
-  app.patch("/v1/eu", (p) => {
-    const u = exigir(p);
+  app.post("/v1/auth/demo", async (p, r) => { travar(`demo:${p.ip}`, 30, 3600); await abrirSessao(r, await criarDemonstracao()); return { ok: true }; });
+  app.post("/v1/auth/sair", async (p, r) => { await fecharSessao(p, r); return r.send({ ok: true }); });
+  app.get("/v1/eu", async (p) => publico(await exigir(p)));
+  app.patch("/v1/eu", async (p) => {
+    const u = await exigir(p);
     const d = z.object({ nome: texto(120, 2), visita: z.boolean(), licao: z.enum(licoes.map((l) => l.id) as [string, ...string[]]), organizacao: z.object({ nome: texto(160, 2), nif: texto(20), endereco: texto(200), cedula: texto(40) }).partial() }).partial().parse(p.body);
-    if (d.nome) correr("UPDATE utilizadores SET nome = ? WHERE id = ?", d.nome, u.id);
-    if (d.visita !== undefined) correr("UPDATE utilizadores SET visita = ? WHERE id = ?", Number(d.visita), u.id);
-    if (d.licao) correr("UPDATE utilizadores SET licoes = ? WHERE id = ?", JSON.stringify([...new Set([...JSON.parse(u.licoes), d.licao])]), u.id);
+    if (d.nome) await correr("UPDATE utilizadores SET nome = ? WHERE id = ?", d.nome, u.id);
+    if (d.visita !== undefined) await correr("UPDATE utilizadores SET visita = ? WHERE id = ?", Number(d.visita), u.id);
+    if (d.licao) await correr("UPDATE utilizadores SET licoes = ? WHERE id = ?", JSON.stringify([...new Set([...JSON.parse(u.licoes), d.licao])]), u.id);
     if (d.organizacao) {
       const o = { nome: u.org_nome, nif: u.nif, endereco: u.endereco, cedula: u.cedula, ...d.organizacao };
-      correr("UPDATE organizacoes SET nome = ?, nif = ?, endereco = ?, cedula = ? WHERE id = ?", o.nome, o.nif, o.endereco, o.cedula, u.org_id);
+      await correr("UPDATE organizacoes SET nome = ?, nif = ?, endereco = ?, cedula = ? WHERE id = ?", o.nome, o.nif, o.endereco, o.cedula, u.org_id);
     }
-    return publico(exigir(p));
+    return publico(await exigir(p));
   });
 
   // --- Pauta e cálculo -------------------------------------------------------
-  app.get("/v1/pauta", (p) => {
-    const u = exigir(p);
+  app.get("/v1/pauta", async (p) => {
+    const u = await exigir(p);
     const { q, capitulo } = z.object({ q: texto(200).default(""), capitulo: z.string().regex(/^\d{2}$/).optional() }).parse(p.query);
-    const taxas = taxasDaOrg(u.org_id);
+    const taxas = await taxasDaOrg(u.org_id);
     const achados = q ? pesquisar(q, 40) : todos.filter((a) => !capitulo || a.capitulo === capitulo).slice(0, 60);
     return { cobertura, resultados: achados.filter((a) => !capitulo || a.capitulo === capitulo).map((a) => detalhe(a, taxas)) };
   });
-  app.put("/v1/pauta/:id/taxa", (p) => {
-    const u = exigir(p);
+  app.put("/v1/pauta/:id/taxa", async (p) => {
+    const u = await exigir(p);
     const codigo = formatarCodigo(pid(p));
     const a = codigo ? resolverCodigo(codigo) : undefined;
     if (!a) throw new ErroHttp(404, "Código inexistente.");
     const d = z.object({ direitos: pct.optional(), iec: pct.optional() }).parse(p.body);
-    const antes = um<{ direitos: number | null; iec: number | null }>("SELECT direitos, iec FROM taxas WHERE org_id = ? AND codigo = ?", u.org_id, a.codigo);
+    const antes = await um<{ direitos: number | null; iec: number | null }>("SELECT direitos, iec FROM taxas WHERE org_id = ? AND codigo = ?", u.org_id, a.codigo);
     const novo = { direitos: d.direitos === undefined ? (antes?.direitos ?? null) : d.direitos, iec: d.iec === undefined ? (antes?.iec ?? null) : d.iec };
-    if (novo.direitos === null && novo.iec === null) correr("DELETE FROM taxas WHERE org_id = ? AND codigo = ?", u.org_id, a.codigo);
-    else correr("INSERT INTO taxas VALUES (?,?,?,?,?) ON CONFLICT DO UPDATE SET direitos = excluded.direitos, iec = excluded.iec, atualizado_em = excluded.atualizado_em", u.org_id, a.codigo, novo.direitos, novo.iec, agora());
-    return detalhe(a, taxasDaOrg(u.org_id));
+    if (novo.direitos === null && novo.iec === null) await correr("DELETE FROM taxas WHERE org_id = ? AND codigo = ?", u.org_id, a.codigo);
+    else await correr("INSERT INTO taxas VALUES (?,?,?,?,?) ON CONFLICT DO UPDATE SET direitos = excluded.direitos, iec = excluded.iec, atualizado_em = excluded.atualizado_em", u.org_id, a.codigo, novo.direitos, novo.iec, agora());
+    return detalhe(a, await taxasDaOrg(u.org_id));
   });
-  app.get("/v1/cambio/:id", async (p) => { exigir(p); return { cambio: await obterCambio(z.enum(moedas).parse(pid(p))) }; });
-  app.post("/v1/calculo", (p) => calcular(operacao.parse(p.body), taxasDaOrg(exigir(p).org_id)));
+  app.get("/v1/cambio/:id", async (p) => { await exigir(p); return { cambio: await obterCambio(z.enum(moedas).parse(pid(p))) }; });
+  app.post("/v1/calculo", async (p) => calcular(operacao.parse(p.body), await taxasDaOrg((await exigir(p)).org_id)));
 
   // --- Assistente ------------------------------------------------------------
   app.post("/v1/assistente", async (p) => {
-    const u = exigir(p);
+    const u = await exigir(p);
     travar(`assistente:${u.id}`, 40, 600);
     const d = z.object({ mensagem: texto(6000, 1), anexo: z.string().max(60_000).nullable().default(null), anterior: extraccao.nullable().default(null) }).parse(p.body);
-    return responder({ ...d, confirmadas: taxasDaOrg(u.org_id) });
+    return responder({ ...d, confirmadas: await taxasDaOrg(u.org_id) });
   });
   /** Lê o texto da factura e devolve-o. O ficheiro não fica guardado. */
   app.post("/v1/assistente/anexo", async (p) => {
-    const u = exigir(p);
+    const u = await exigir(p);
     travar(`anexo:${u.id}`, 20, 600);
     const f = await p.file();
     if (!f) throw new ErroHttp(400, "Escolha um ficheiro.");
@@ -167,62 +168,63 @@ export function criarApp(registo = false) {
   });
 
   // --- Processos -------------------------------------------------------------
-  const obterProcesso = (u: Utilizador, i: string) => { const x = obter(u.org_id, i); if (!x) throw new ErroHttp(404, "Processo inexistente."); return x; };
-  const conferirCliente = (u: Utilizador, c?: string | null) => { if (c && !um("SELECT 1 FROM clientes WHERE id = ? AND org_id = ?", c, u.org_id)) throw new ErroHttp(422, "Cliente inexistente."); };
-  app.get("/v1/processos", (p) => ({ processos: listar(exigir(p).org_id).map(({ operacao: o, simulacao: s, transporte: _t, recebidos: _r, ...x }) => ({ ...x, regime: o.regime, estancia: o.estancia, origem: o.origem ?? null, codigos: s.linhas.map((l) => l.codigo), valorAduaneiro: s.totais.valorAduaneiro, aPagar: s.totais.aPagar, completo: s.completo })) }));
-  app.post("/v1/processos", (p, r) => { const u = exigir(p); const d = processo.parse(p.body); conferirCliente(u, d.cliente_id); return r.code(201).send({ id: criar(u.org_id, d) }); });
-  app.get("/v1/processos/:id", (p) => { const x = obterProcesso(exigir(p), pid(p)); return { ...x, eventos: eventosDe(x.id), documentos: varios("SELECT id, tipo, titulo, referencia, criado_em FROM documentos WHERE processo_id = ? ORDER BY criado_em DESC", x.id) }; });
-  app.patch("/v1/processos/:id", (p) => {
-    const u = exigir(p);
+  const obterProcesso = async (u: Utilizador, i: string) => { const x = await obter(u.org_id, i); if (!x) throw new ErroHttp(404, "Processo inexistente."); return x; };
+  const conferirCliente = async (u: Utilizador, c?: string | null) => { if (c && !await um("SELECT 1 FROM clientes WHERE id = ? AND org_id = ?", c, u.org_id)) throw new ErroHttp(422, "Cliente inexistente."); };
+  app.get("/v1/processos", async (p) => ({ processos: (await listar((await exigir(p)).org_id)).map(({ operacao: o, simulacao: s, transporte: _t, recebidos: _r, ...x }) => ({ ...x, regime: o.regime, estancia: o.estancia, origem: o.origem ?? null, codigos: s.linhas.map((l) => l.codigo), valorAduaneiro: s.totais.valorAduaneiro, aPagar: s.totais.aPagar, completo: s.completo })) }));
+  app.post("/v1/processos", async (p, r) => { const u = await exigir(p); const d = processo.parse(p.body); await conferirCliente(u, d.cliente_id); return r.code(201).send({ id: await criar(u.org_id, d) }); });
+  app.get("/v1/processos/:id", async (p) => { const x = await obterProcesso(await exigir(p), pid(p)); return { ...x, eventos: await eventosDe(x.id), documentos: await varios("SELECT id, tipo, titulo, referencia, criado_em FROM documentos WHERE processo_id = ? ORDER BY criado_em DESC", x.id) }; });
+  app.patch("/v1/processos/:id", async (p) => {
+    const u = await exigir(p);
     const d = processo.partial().extend({ estado: z.enum(estados).optional(), canal: z.enum(canais).nullable().optional(), recebidos: z.array(z.string().max(20)).max(60).optional() }).parse(p.body);
-    conferirCliente(u, d.cliente_id);
-    atualizar(u.org_id, obterProcesso(u, pid(p)), d);
+    await conferirCliente(u, d.cliente_id);
+    await atualizar(u.org_id, await obterProcesso(u, pid(p)), d);
     return { ok: true };
   });
-  app.delete("/v1/processos/:id", (p) => { const u = exigir(p); obterProcesso(u, pid(p)); correr("DELETE FROM processos WHERE id = ? AND org_id = ?", pid(p), u.org_id); return { ok: true }; });
-  app.get("/v1/painel", (p) => painel(exigir(p).org_id));
-  app.get("/v1/notificacoes", (p) => ({ alertas: alertas(listar(exigir(p).org_id)) }));
+  app.delete("/v1/processos/:id", async (p) => { const u = await exigir(p); await obterProcesso(u, pid(p)); const i = pid(p); await lote([["DELETE FROM eventos WHERE processo_id = ?", i], ["DELETE FROM documentos WHERE processo_id = ?", i], ["DELETE FROM processos WHERE id = ? AND org_id = ?", i, u.org_id]]); return { ok: true }; });
+  app.get("/v1/painel", async (p) => painel((await exigir(p)).org_id));
+  app.get("/v1/notificacoes", async (p) => ({ alertas: alertas(await listar((await exigir(p)).org_id)) }));
 
   // --- Clientes --------------------------------------------------------------
-  app.get("/v1/clientes", (p) => ({ clientes: varios("SELECT c.id, c.nome, c.nif, c.email, c.telefone, c.endereco, COUNT(p.id) AS processos FROM clientes c LEFT JOIN processos p ON p.cliente_id = c.id WHERE c.org_id = ? GROUP BY c.id ORDER BY c.nome", exigir(p).org_id) }));
-  app.post("/v1/clientes", (p, r) => { const u = exigir(p); const d = cliente.parse(p.body); const c = id(); correr("INSERT INTO clientes VALUES (?,?,?,?,?,?,?,?)", c, u.org_id, d.nome, d.nif, d.email, d.telefone, d.endereco, agora()); return r.code(201).send({ id: c }); });
-  app.put("/v1/clientes/:id", (p) => { const u = exigir(p); const d = cliente.parse(p.body); const n = correr("UPDATE clientes SET nome=?, nif=?, email=?, telefone=?, endereco=? WHERE id=? AND org_id=?", d.nome, d.nif, d.email, d.telefone, d.endereco, pid(p), u.org_id); if (!n.changes) throw new ErroHttp(404, "Cliente inexistente."); return { ok: true }; });
-  app.delete("/v1/clientes/:id", (p) => { const u = exigir(p); correr("DELETE FROM clientes WHERE id = ? AND org_id = ?", pid(p), u.org_id); return { ok: true }; });
+  app.get("/v1/clientes", async (p) => ({ clientes: await varios("SELECT c.id, c.nome, c.nif, c.email, c.telefone, c.endereco, COUNT(p.id) AS processos FROM clientes c LEFT JOIN processos p ON p.cliente_id = c.id WHERE c.org_id = ? GROUP BY c.id ORDER BY c.nome", (await exigir(p)).org_id) }));
+  app.post("/v1/clientes", async (p, r) => { const u = await exigir(p); const d = cliente.parse(p.body); const c = id(); await correr("INSERT INTO clientes VALUES (?,?,?,?,?,?,?,?)", c, u.org_id, d.nome, d.nif, d.email, d.telefone, d.endereco, agora()); return r.code(201).send({ id: c }); });
+  app.put("/v1/clientes/:id", async (p) => { const u = await exigir(p); const d = cliente.parse(p.body); const n = await correr("UPDATE clientes SET nome=?, nif=?, email=?, telefone=?, endereco=? WHERE id=? AND org_id=?", d.nome, d.nif, d.email, d.telefone, d.endereco, pid(p), u.org_id); if (!n) throw new ErroHttp(404, "Cliente inexistente."); return { ok: true }; });
+  app.delete("/v1/clientes/:id", async (p) => { const u = await exigir(p); await lote([["UPDATE processos SET cliente_id = NULL WHERE cliente_id = ? AND org_id = ?", pid(p), u.org_id], ["DELETE FROM clientes WHERE id = ? AND org_id = ?", pid(p), u.org_id]]); return { ok: true }; });
 
   // --- Documentos ------------------------------------------------------------
   type LinhaDoc = { id: string; tipo: string; titulo: string; referencia: string; conteudo: string; criado_em: string; processo_id: string | null };
-  app.get("/v1/documentos", (p) => ({ documentos: varios("SELECT id, tipo, titulo, referencia, processo_id, criado_em FROM documentos WHERE org_id = ? ORDER BY criado_em DESC LIMIT 300", exigir(p).org_id) }));
+  app.get("/v1/documentos", async (p) => ({ documentos: await varios("SELECT id, tipo, titulo, referencia, processo_id, criado_em FROM documentos WHERE org_id = ? ORDER BY criado_em DESC LIMIT 300", (await exigir(p)).org_id) }));
   const pedidoDoc = z.object({ tipo: z.enum(Object.keys(tiposDocumento) as [TipoDocumento, ...TipoDocumento[]]), processo_id: z.string().optional(), operacao: operacao.optional(), titulo: texto(160).optional() });
-  const preparar = (u: Utilizador, d: z.infer<typeof pedidoDoc>, referenciaLivre: string) => {
-    const x = d.processo_id ? obterProcesso(u, d.processo_id) : null;
+  const preparar = async (u: Utilizador, d: z.infer<typeof pedidoDoc>, referenciaLivre: string) => {
+    const x = d.processo_id ? await obterProcesso(u, d.processo_id) : null;
     if (!x && !d.operacao) throw new ErroHttp(400, "Indique o processo ou a operação.");
-    const c = x?.cliente_id ? um<{ nome: string; nif: string; endereco: string }>("SELECT nome, nif, endereco FROM clientes WHERE id = ? AND org_id = ?", x.cliente_id, u.org_id) : undefined;
+    const c = x?.cliente_id ? await um<{ nome: string; nif: string; endereco: string }>("SELECT nome, nif, endereco FROM clientes WHERE id = ? AND org_id = ?", x.cliente_id, u.org_id) : undefined;
     const partes: Partes = { importador: c, despachante: u.cedula ? { nome: u.org_nome, cedula: u.cedula } : undefined, fornecedor: x?.fornecedor, transporte: x?.transporte, recebidos: x?.recebidos };
-    const s = x ? x.simulacao : calcular(d.operacao!, taxasDaOrg(u.org_id));
+    const s = x ? x.simulacao : calcular(d.operacao!, await taxasDaOrg(u.org_id));
     const referencia = x?.referencia ?? referenciaLivre;
     const doc = construir(d.tipo, s, partes, referencia, new Date());
     return { x, doc, referencia, titulo: `${doc.titulo}: ${x?.titulo ?? (d.titulo || s.linhas.map((l) => l.descricao).join(", ").slice(0, 100))}` };
   };
   /** Mostra o documento sem o guardar. */
-  app.post("/v1/documentos/previa", (p) => preparar(exigir(p), pedidoDoc.parse(p.body), "MINUTA").doc);
-  app.post("/v1/documentos", (p, r) => {
-    const u = exigir(p);
+  app.post("/v1/documentos/previa", async (p) => (await preparar(await exigir(p), pedidoDoc.parse(p.body), "MINUTA")).doc);
+  app.post("/v1/documentos", async (p, r) => {
+    const u = await exigir(p);
     const d = pedidoDoc.parse(p.body);
     const novo = id();
-    const { x, doc, referencia, titulo } = preparar(u, d, `SIM-${novo.slice(0, 8).toUpperCase()}`);
-    correr("INSERT INTO documentos VALUES (?,?,?,?,?,?,?,?)", novo, u.org_id, x?.id ?? null, d.tipo, titulo, referencia, JSON.stringify(doc), agora());
-    if (x) registar(x.id, `Documento gerado: ${tiposDocumento[d.tipo]}`);
+    const { x, doc, referencia, titulo } = await preparar(u, d, `SIM-${novo.slice(0, 8).toUpperCase()}`);
+    const comandos: Comando[] = [["INSERT INTO documentos VALUES (?,?,?,?,?,?,?,?)", novo, u.org_id, x?.id ?? null, d.tipo, titulo, referencia, JSON.stringify(doc), agora()]];
+    if (x) comandos.push(evento(x.id, `Documento gerado: ${tiposDocumento[d.tipo]}`));
+    await lote(comandos);
     return r.code(201).send({ id: novo });
   });
-  const obterDoc = (p: FastifyRequest) => { const l = um<LinhaDoc>("SELECT * FROM documentos WHERE id = ? AND org_id = ?", pid(p), exigir(p).org_id); if (!l) throw new ErroHttp(404, "Documento inexistente."); return { ...l, doc: JSON.parse(l.conteudo) as Documento }; };
-  app.get("/v1/documentos/:id", (p) => { const { conteudo: _, ...x } = obterDoc(p); return x; });
+  const obterDoc = async (p: FastifyRequest) => { const l = await um<LinhaDoc>("SELECT * FROM documentos WHERE id = ? AND org_id = ?", pid(p), (await exigir(p)).org_id); if (!l) throw new ErroHttp(404, "Documento inexistente."); return { ...l, doc: JSON.parse(l.conteudo) as Documento }; };
+  app.get("/v1/documentos/:id", async (p) => { const { conteudo: _, ...x } = await obterDoc(p); return x; });
   const enviar = async (p: FastifyRequest, r: FastifyReply, ext: "pdf" | "docx") => {
-    const x = obterDoc(p);
+    const x = await obterDoc(p);
     const b = ext === "pdf" ? await gerarPdf(x.doc) : await gerarDocx(x.doc);
     return r.type(ext === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document").header("content-disposition", `attachment; filename="${x.tipo}-${x.referencia}.${ext}"`).header("cache-control", "private, no-store").send(b);
   };
-  app.get("/v1/documentos/:id/pdf", (p, r) => enviar(p, r, "pdf"));
-  app.get("/v1/documentos/:id/docx", (p, r) => enviar(p, r, "docx"));
-  app.delete("/v1/documentos/:id", (p) => { correr("DELETE FROM documentos WHERE id = ? AND org_id = ?", pid(p), exigir(p).org_id); return { ok: true }; });
+  app.get("/v1/documentos/:id/pdf", async (p, r) => enviar(p, r, "pdf"));
+  app.get("/v1/documentos/:id/docx", async (p, r) => enviar(p, r, "docx"));
+  app.delete("/v1/documentos/:id", async (p) => { await correr("DELETE FROM documentos WHERE id = ? AND org_id = ?", pid(p), (await exigir(p)).org_id); return { ok: true }; });
   return app;
 }

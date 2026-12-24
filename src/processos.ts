@@ -1,6 +1,5 @@
-import type { SQLInputValue } from "node:sqlite";
 import { calcular, type Operacao, type Simulacao, type TaxasConfirmadas } from "./calculo.ts";
-import { agora, correr, id, transacao, um, varios } from "./db.ts";
+import { agora, id, lote, um, varios, type Comando, type Valor } from "./db.ts";
 
 export const estados = ["rascunho", "documentacao", "submetido", "verificacao", "pagamento", "concluido"] as const;
 export type Estado = (typeof estados)[number];
@@ -26,32 +25,36 @@ function montar({ org_id: _, ...l }: Linha): Processo {
   };
 }
 
-export const taxasDaOrg = (org: string): TaxasConfirmadas =>
-  Object.fromEntries(varios<{ codigo: string; direitos: number | null; iec: number | null }>("SELECT codigo, direitos, iec FROM taxas WHERE org_id = ?", org).map((t) => [t.codigo, { direitos: t.direitos, iec: t.iec }]));
+export const taxasDaOrg = async (org: string): Promise<TaxasConfirmadas> =>
+  Object.fromEntries((await varios<{ codigo: string; direitos: number | null; iec: number | null }>("SELECT codigo, direitos, iec FROM taxas WHERE org_id = ?", org)).map((t) => [t.codigo, { direitos: t.direitos, iec: t.iec }]));
 
-export const listar = (org: string) => varios<Linha>(`${SELECT} WHERE p.org_id = ? ORDER BY p.atualizado_em DESC`, org).map(montar);
-export const obter = (org: string, pid: string) => { const l = um<Linha>(`${SELECT} WHERE p.org_id = ? AND p.id = ?`, org, pid); return l && montar(l); };
+export const listar = async (org: string) => (await varios<Linha>(`${SELECT} WHERE p.org_id = ? ORDER BY p.atualizado_em DESC`, org)).map(montar);
+export const obter = async (org: string, pid: string) => { const l = await um<Linha>(`${SELECT} WHERE p.org_id = ? AND p.id = ?`, org, pid); return l && montar(l); };
 export const eventosDe = (pid: string) => varios<{ id: number; texto: string; criado_em: string }>("SELECT id, texto, criado_em FROM eventos WHERE processo_id = ? ORDER BY id DESC", pid);
-export const registar = (pid: string, texto: string, quando = agora()) => correr("INSERT INTO eventos (processo_id, texto, criado_em) VALUES (?, ?, ?)", pid, texto, quando);
+export const evento = (pid: string, texto: string, quando = agora()): Comando => ["INSERT INTO eventos (processo_id, texto, criado_em) VALUES (?, ?, ?)", pid, texto, quando];
 
 export type NovoProcesso = { titulo: string; cliente_id?: string | null; chegada?: string | null; fornecedor?: string; transporte?: Record<string, string>; operacao: Operacao };
-export function criar(org: string, d: NovoProcesso, extra: { criado?: string; estado?: Estado; canal?: string | null; recebidos?: string[] } = {}) {
-  const simulacao = calcular(d.operacao, taxasDaOrg(org));
+type Extra = { criado?: string; estado?: Estado; canal?: string | null; recebidos?: string[] };
+/** Comandos que criam um processo. A referência sai do próprio INSERT, para dois pedidos simultâneos não receberem o mesmo número. */
+export function comandosCriar(org: string, d: NovoProcesso, taxas: TaxasConfirmadas, extra: Extra = {}): { id: string; comandos: Comando[] } {
   const pid = id();
   const quando = extra.criado ?? agora();
-  const ano = quando.slice(0, 4);
-  return transacao(() => {
-    const ultimo = um<{ n: number | null }>("SELECT MAX(CAST(substr(referencia, 10) AS INTEGER)) AS n FROM processos WHERE org_id = ? AND referencia LIKE ?", org, `ADU-${ano}-%`)?.n ?? 0;
-    const referencia = `ADU-${ano}-${String(ultimo + 1).padStart(4, "0")}`;
-    correr("INSERT INTO processos VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", pid, org, referencia, d.titulo, d.cliente_id ?? null, extra.estado ?? "rascunho", extra.canal ?? null,
-      d.chegada ?? null, d.fornecedor ?? "", JSON.stringify(d.transporte ?? {}), JSON.stringify(extra.recebidos ?? []), JSON.stringify(d.operacao), JSON.stringify(simulacao), quando, quando);
-    registar(pid, "Processo criado", quando);
-    return pid;
-  });
+  const prefixo = `ADU-${quando.slice(0, 4)}-`;
+  return { id: pid, comandos: [
+    [`INSERT INTO processos VALUES (?,?,(SELECT ? || printf('%04d', COALESCE(MAX(CAST(substr(referencia, 10) AS INTEGER)), 0) + 1) FROM processos WHERE org_id = ? AND referencia LIKE ?),?,?,?,?,?,?,?,?,?,?,?,?)`,
+      pid, org, prefixo, org, `${prefixo}%`, d.titulo, d.cliente_id ?? null, extra.estado ?? "rascunho", extra.canal ?? null, d.chegada ?? null, d.fornecedor ?? "",
+      JSON.stringify(d.transporte ?? {}), JSON.stringify(extra.recebidos ?? []), JSON.stringify(d.operacao), JSON.stringify(calcular(d.operacao, taxas)), quando, quando],
+    evento(pid, "Processo criado", quando),
+  ] };
+}
+export async function criar(org: string, d: NovoProcesso) {
+  const { id: pid, comandos } = comandosCriar(org, d, await taxasDaOrg(org));
+  await lote(comandos);
+  return pid;
 }
 
-export function atualizar(org: string, p: Processo, m: Partial<NovoProcesso> & { estado?: Estado; canal?: string | null; recebidos?: string[] }) {
-  const campos: Array<[string, SQLInputValue]> = [];
+export async function atualizar(org: string, p: Processo, m: Partial<NovoProcesso> & { estado?: Estado; canal?: string | null; recebidos?: string[] }) {
+  const campos: Array<[string, Valor]> = [];
   const notas: string[] = [];
   if (m.titulo !== undefined) campos.push(["titulo", m.titulo]);
   if (m.cliente_id !== undefined) campos.push(["cliente_id", m.cliente_id]);
@@ -67,14 +70,14 @@ export function atualizar(org: string, p: Processo, m: Partial<NovoProcesso> & {
     for (const k of p.recebidos) if (!m.recebidos.includes(k)) notas.push(`Marcado em falta: ${nome(k)}`);
   }
   if (m.operacao) {
-    campos.push(["operacao", JSON.stringify(m.operacao)], ["simulacao", JSON.stringify(calcular(m.operacao, taxasDaOrg(org)))]);
+    campos.push(["operacao", JSON.stringify(m.operacao)], ["simulacao", JSON.stringify(calcular(m.operacao, await taxasDaOrg(org)))]);
     notas.push("Cálculo actualizado");
   }
-  transacao(() => {
-    campos.push(["atualizado_em", agora()]);
-    correr(`UPDATE processos SET ${campos.map(([c]) => `${c} = ?`).join(", ")} WHERE id = ? AND org_id = ?`, ...campos.map(([, v]) => v), p.id, org);
-    for (const n of notas) registar(p.id, n);
-  });
+  campos.push(["atualizado_em", agora()]);
+  await lote([
+    [`UPDATE processos SET ${campos.map(([c]) => `${c} = ?`).join(", ")} WHERE id = ? AND org_id = ?`, ...campos.map(([, v]) => v), p.id, org],
+    ...notas.map((n) => evento(p.id, n)),
+  ]);
 }
 
 export type Alerta = { id: string; nivel: "urgente" | "aviso" | "info"; titulo: string; texto: string; processo_id: string; referencia: string };
@@ -96,8 +99,8 @@ export function alertas(processos: Processo[], hoje = new Date()): Alerta[] {
   return r.sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);
 }
 
-export function painel(org: string, hoje = new Date()) {
-  const ps = listar(org);
+export async function painel(org: string, hoje = new Date()) {
+  const ps = await listar(org);
   const meses = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 11 + i, 1)).toISOString().slice(0, 7))
     .map((mes) => { const d = ps.filter((p) => p.criado_em.startsWith(mes)); return { mes, valor: d.reduce((s, p) => s + p.simulacao.totais.valorAduaneiro, 0), imposicoes: d.reduce((s, p) => s + p.simulacao.totais.aPagar, 0), processos: d.length }; });
   const periodo = ps.filter((p) => p.criado_em.slice(0, 7) >= meses[0].mes);
