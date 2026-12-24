@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { aplicarMinimo, calcular, ErroNegocio, type Operacao } from "../src/calculo.ts";
+import { calcularHonorarios } from "../src/honorarios.ts";
 import { pesquisar, resolverCodigo } from "../src/pauta.ts";
 
 const em2026 = new Date("2026-06-01");
@@ -20,10 +21,10 @@ test("o mínimo de 5% só vale em 2026 e não atinge mercadoria livre", () => {
   assert.equal(aplicarMinimo(2, 2026), 5); assert.equal(aplicarMinimo(0, 2026), 0); assert.equal(aplicarMinimo(20, 2026), 20); assert.equal(aplicarMinimo(2, 2027), 2);
 });
 test("taxa desconhecida deixa o cálculo incompleto até ser confirmada", () => {
-  const op = { ...base, itens: [{ descricao: "Portátil", codigo: "8471.30", quantidade: 1, valor: 900 }] };
+  const op = { ...base, itens: [{ descricao: "Portátil", codigo: "8471.30.99", quantidade: 1, valor: 900 }] };
   const s = calcular(op, {}, em2026);
   assert.equal(s.completo, false); assert.equal(s.linhas[0].taxas.direitos, null);
-  const c = calcular(op, { "8471.30": { direitos: 10 } }, em2026);
+  const c = calcular(op, { "8471.30.99": { direitos: 10 } }, em2026);
   assert.equal(c.completo, true); assert.equal(c.totais.direitos, 100_000);
 });
 test("bebidas espirituosas não usam a taxa de IEC revogada", () => assert.equal(resolverCodigo("2208.30.00")!.iec, null));
@@ -40,5 +41,20 @@ test("a soma das linhas bate com os totais", () => {
   assert.ok(Math.abs(s.linhas.reduce((x, l) => x + l.total, 0) - s.totais.aPagar) < 0.01);
 });
 test("pesquisa por palavras do dia-a-dia", () => {
-  for (const [q, c] of [["arroz", "1006.30.00"], ["laptops", "8471.30"], ["geradores", "8502.11"], ["pneus de camião", "4011.20"], ["peças de automóvel", "8708.99"], ["telemóveis", "8517.13"], ["cabos eléctricos", "8544.49"]]) assert.equal(pesquisar(q, 1)[0]?.codigo, c, q);
+  for (const [q, c] of [["arroz", "1006.30.00"], ["laptops", "8471.30.00"], ["geradores", "8502.11"], ["pneus de camião", "4011.20"], ["peças de automóvel", "8708.99"], ["telemóveis", "8517.13"], ["cabos eléctricos", "8544.49"]]) assert.ok(pesquisar(q, 1)[0]?.codigo.startsWith(c), q);
+});
+
+test("Pauta completa: capítulos 18 a 97 com taxa, e o código de 6 dígitos passa para a única linha nacional", () => {
+  const a = resolverCodigo("8471.30")!; assert.equal(a.codigo, "8471.30.00"); assert.equal(a.direitos, 2); assert.equal(a.fonteDireitos, "digitalizada");
+  assert.equal(resolverCodigo("8703.22")!.direitos, null, "linhas nacionais com taxas diferentes: não escolhe uma");
+});
+test("honorários da CDOA: percentagem, mínimo e armazém", () => {
+  assert.equal(calcularHonorarios(calcular(base, {}, em2026)).minimo, 45_000, "1% de 1.000.000 fica abaixo do mínimo");
+  const grande = { ...base, itens: [{ ...base.itens[0], valor: 99_900 }] };
+  assert.equal(calcularHonorarios(calcular(grande, {}, em2026)).minimo, 1_000_000);
+  assert.equal(calcularHonorarios(calcular({ ...grande, regime: "IM7" }, {}, em2026)).minimo, 750_000);
+});
+test("licença dispensada até USD 5.000", () => {
+  const licenca = (valor: number) => calcular({ ...base, itens: [{ ...base.itens[0], valor }] }, {}, em2026).documentos.find((d) => d.chave === "licenca")!.obrigatorio;
+  assert.equal(licenca(900), false); assert.equal(licenca(9000), true);
 });

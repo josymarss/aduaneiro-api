@@ -23,7 +23,7 @@ export type Partes = {
   importador?: { nome?: string; nif?: string; endereco?: string };
   despachante?: { nome?: string; cedula?: string };
   fornecedor?: string;
-  transporte?: { documento?: string; meio?: string; contentores?: string; volumes?: string };
+  transporte?: { documento?: string; meio?: string; contentores?: string; volumes?: string; licenca?: string };
   recebidos?: string[];
 };
 
@@ -79,6 +79,7 @@ export function construir(tipo: TipoDocumento, s: Simulacao, p: Partes, referenc
           campo("Condições de entrega", `${op.incoterm} · ${termo.nome}`, "20"), campo("Moeda e valor da factura", dinheiro(s.totais.valorFactura), "22"),
           campo("Taxa de câmbio", op.moeda === "AOA" ? "1" : op.cambio ? numero(op.cambio, 3) : "", "23"), campo("Modo de transporte", `${via.numero} · ${via.nome}`, "25"),
           campo("Estância aduaneira", estancia ? `${estancia.nome} (UN/LOCODE ${estancia.codigo})` : "", "29"), campo("Documento de transporte", p.transporte?.documento, "40"),
+          campo("Número do licenciamento", p.transporte?.licenca || (s.documentos.some((d) => d.chave === "licenca" && !d.obrigatorio) ? "Dispensado: confirmar" : ""), "44"),
         ] },
         ...s.linhas.map((l, i): Bloco => ({ tipo: "campos", titulo: `Adição ${i + 1}: ${l.descricao}`, campos: [
           campo("Designação da mercadoria", l.descricaoPauta, "31"), campo("Código pautal", l.codigo + (l.nacional ? "" : " (confirmar 8 dígitos)"), "33"),

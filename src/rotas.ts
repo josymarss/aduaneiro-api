@@ -12,8 +12,9 @@ import { criarDemonstracao } from "./demo.ts";
 import { gerarDocx } from "./documentos/docx.ts";
 import { construir, tiposDocumento, type Documento, type Partes, type TipoDocumento } from "./documentos/modelo.ts";
 import { gerarPdf } from "./documentos/pdf.ts";
+import { alertasProformas, comandoCriar, documentoProforma, editarProforma, estadosProforma, listarProformas, mudarEstado, obterProforma, obterPublica, podePassar, resumoProformas, sugerir, tiposLinha } from "./proformas.ts";
 import { cobertura, formatarCodigo, pesquisar, resolverCodigo, todos, type Artigo } from "./pauta.ts";
-import { alertas, atualizar, canais, criar, estados, eventosDe, evento, listar, obter, painel, taxasDaOrg } from "./processos.ts";
+import { alertas, atualizar, canais, criar, estados, eventosDe, evento, listar, obter, ordenarAlertas, painel, taxasDaOrg } from "./processos.ts";
 import { codigosEstancia, codigosIncoterm, codigosRegime, codigosVia, estancias, incoterms, moedas, paises, regimes, restricoes, taxaIva, vias } from "./regras.ts";
 import { abrirSessao, cifrarSenha, conferirSenha, fecharSessao, limitar, utilizadorAtual, type Utilizador } from "./seguranca.ts";
 
@@ -33,7 +34,7 @@ const operacao = z.object({
     pesoBruto: quantia.optional(), pesoLiquido: quantia.optional(), taxaDireitos: pct.optional(), taxaIec: pct.optional(),
   })).min(1, "Junte pelo menos uma mercadoria").max(100),
 });
-const transporte = z.object({ documento: texto(80), meio: texto(80), contentores: texto(200), volumes: texto(20) }).partial();
+const transporte = z.object({ documento: texto(80), meio: texto(80), contentores: texto(200), volumes: texto(20), licenca: texto(60), licencaEm: z.union([z.literal(""), z.iso.datetime()]) }).partial();
 const processo = z.object({
   titulo: texto(160, 2), cliente_id: z.string().nullable().optional(), chegada: z.iso.datetime().nullable().optional(), fornecedor: texto(160).optional(), transporte: transporte.optional(), operacao,
 });
@@ -180,15 +181,88 @@ export function criarApp(registo = false) {
     await atualizar(u.org_id, await obterProcesso(u, pid(p)), d);
     return { ok: true };
   });
-  app.delete("/v1/processos/:id", async (p) => { const u = await exigir(p); await obterProcesso(u, pid(p)); const i = pid(p); await lote([["DELETE FROM eventos WHERE processo_id = ?", i], ["DELETE FROM documentos WHERE processo_id = ?", i], ["DELETE FROM processos WHERE id = ? AND org_id = ?", i, u.org_id]]); return { ok: true }; });
-  app.get("/v1/painel", async (p) => painel((await exigir(p)).org_id));
-  app.get("/v1/notificacoes", async (p) => ({ alertas: alertas(await listar((await exigir(p)).org_id)) }));
+  app.delete("/v1/processos/:id", async (p) => { const u = await exigir(p); await obterProcesso(u, pid(p)); const i = pid(p); await lote([["DELETE FROM eventos WHERE processo_id = ?", i], ["DELETE FROM documentos WHERE processo_id = ?", i], ["UPDATE proformas SET processo_id = NULL WHERE processo_id = ?", i], ["DELETE FROM processos WHERE id = ? AND org_id = ?", i, u.org_id]]); return { ok: true }; });
+  app.get("/v1/painel", async (p) => {
+    const u = await exigir(p);
+    const fs = await listarProformas(u.org_id);
+    return { ...(await painel(u.org_id, alertasProformas(fs))), facturacao: resumoProformas(fs) };
+  });
+  app.get("/v1/notificacoes", async (p) => {
+    const u = await exigir(p);
+    const [ps, fs, lidos] = await Promise.all([listar(u.org_id), listarProformas(u.org_id), varios<{ aviso_id: string }>("SELECT aviso_id FROM avisos_lidos WHERE utilizador_id = ?", u.id)]);
+    const vistos = new Set(lidos.map((l) => l.aviso_id));
+    return { alertas: ordenarAlertas([...alertas(ps), ...alertasProformas(fs)]).map((a) => ({ ...a, lido: vistos.has(a.id) })) };
+  });
+  app.post("/v1/notificacoes/lidas", async (p) => {
+    const u = await exigir(p);
+    const { ids } = z.object({ ids: z.array(z.string().max(80)).min(1).max(200) }).parse(p.body);
+    await lote(ids.map((i): Comando => ["INSERT INTO avisos_lidos VALUES (?,?,?) ON CONFLICT DO NOTHING", u.id, i, agora()]));
+    return { ok: true };
+  });
+
+  // --- Facturação ------------------------------------------------------------
+  const novaProforma = z.object({
+    processo_id: z.string().nullable().optional(), cliente_id: z.string().nullable().optional(), notas: texto(1000).default(""), vence_em: z.iso.datetime().nullable().optional(),
+    linhas: z.array(z.object({ tipo: z.enum(tiposLinha), descricao: texto(200, 1), quantidade: z.number().positive().max(1e6), preco: quantia, iva: z.union([z.literal(0), z.literal(5), z.literal(7), z.literal(14)]) })).min(1, "Junte pelo menos uma linha").max(60),
+  });
+  const buscarProforma = async (u: Utilizador, i: string) => { const f = await obterProforma(u.org_id, i); if (!f) throw new ErroHttp(404, "Proforma inexistente."); return f; };
+  app.get("/v1/proformas", async (p) => { const fs = await listarProformas((await exigir(p)).org_id); return { proformas: fs, resumo: resumoProformas(fs) }; });
+  app.get("/v1/processos/:id/proforma", async (p) => sugerir(await obterProcesso(await exigir(p), pid(p))));
+  app.post("/v1/proformas", async (p, r) => {
+    const u = await exigir(p);
+    const d = novaProforma.parse(p.body);
+    await conferirCliente(u, d.cliente_id);
+    const x = d.processo_id ? await obterProcesso(u, d.processo_id) : null;
+    const { id: novo, comando } = comandoCriar(u.org_id, { ...d, cliente_id: d.cliente_id ?? x?.cliente_id });
+    await lote(x ? [comando, evento(x.id, "Proforma criada")] : [comando]);
+    return r.code(201).send({ id: novo });
+  });
+  app.get("/v1/proformas/:id", async (p) => buscarProforma(await exigir(p), pid(p)));
+  app.put("/v1/proformas/:id", async (p) => {
+    const u = await exigir(p);
+    const d = novaProforma.parse(p.body);
+    await conferirCliente(u, d.cliente_id);
+    await buscarProforma(u, pid(p));
+    if (!await editarProforma(u.org_id, pid(p), d)) throw new ErroHttp(409, "Só se editam rascunhos. Anule esta proforma e crie outra.");
+    return { ok: true };
+  });
+  app.post("/v1/proformas/:id/estado", async (p) => {
+    const u = await exigir(p);
+    const { estado } = z.object({ estado: z.enum(estadosProforma) }).parse(p.body);
+    const f = await buscarProforma(u, pid(p));
+    if (estado === "enviada" && !f.cliente_id) throw new ErroHttp(422, "Escolha o cliente antes de enviar.");
+    if (!podePassar(f.estado, estado) || !await mudarEstado(u.org_id, f.id, f.estado, estado, `${u.nome} (registo interno)`)) throw new ErroHttp(409, "Esta passagem de estado não é possível.");
+    if (f.processo_id) await lote([evento(f.processo_id, `Proforma ${f.numero}: ${estado}`)]);
+    return { ok: true };
+  });
+  app.delete("/v1/proformas/:id", async (p) => { const u = await exigir(p); await buscarProforma(u, pid(p)); if (!await correr("DELETE FROM proformas WHERE id = ? AND org_id = ? AND estado = 'rascunho'", pid(p), u.org_id)) throw new ErroHttp(409, "Só se apagam rascunhos. Pode anular a proforma."); return { ok: true }; });
+  const enviarProforma = async (r: FastifyReply, ...a: Parameters<typeof documentoProforma>) => r.type("application/pdf").header("content-disposition", `attachment; filename="${a[0].numero.replace(/[ /]/g, "-")}.pdf"`).header("cache-control", "private, no-store").send(await gerarPdf(documentoProforma(...a)));
+  app.get("/v1/proformas/:id/pdf", async (p, r) => { const u = await exigir(p); return enviarProforma(r, await buscarProforma(u, pid(p)), { nome: u.org_nome, nif: u.nif, endereco: u.endereco, cedula: u.cedula }); });
+
+  // O limite é por proforma: atrás do site, todos os visitantes chegam com o mesmo IP.
+  // Ligação pública: quem a tem vê esta proforma e pode aceitar ou recusar. Não dá acesso a mais nada.
+  const publica = async (p: FastifyRequest) => { const chave = z.string().max(64).parse(pid(p)); travar(`publica:${chave}`, 60, 600); const x = await obterPublica(chave); if (!x) throw new ErroHttp(404, "Esta ligação já não é válida."); return x; };
+  app.get("/v1/publico/proformas/:id", async (p, r) => {
+    const { emissor, proforma: f } = await publica(p);
+    return r.header("cache-control", "private, no-store").send({ emissor, numero: f.numero, estado: f.estado, criado_em: f.criado_em, vence_em: f.vence_em, emAtraso: f.emAtraso, cliente: f.cliente_nome, processo: f.processo_titulo, linhas: f.linhas, totais: f.totais, notas: f.notas, respondida_em: f.respondida_em, respondida_por: f.respondida_por });
+  });
+  app.get("/v1/publico/proformas/:id/pdf", async (p, r) => { const x = await publica(p); return enviarProforma(r, x.proforma, x.emissor); });
+  app.post("/v1/publico/proformas/:id", async (p) => {
+    const { org, proforma: f } = await publica(p);
+    const d = z.object({ aceita: z.boolean(), nome: texto(120, 2) }).parse(p.body);
+    if (f.estado !== "enviada") throw new ErroHttp(409, "Esta proforma já foi respondida.");
+    if (d.aceita && f.emAtraso) throw new ErroHttp(409, "O prazo desta proforma terminou. Peça uma nova.");
+    const para = d.aceita ? "aceite" : "recusada";
+    if (!await mudarEstado(org, f.id, "enviada", para, d.nome)) throw new ErroHttp(409, "Esta proforma já foi respondida.");
+    if (f.processo_id) await lote([evento(f.processo_id, `Proforma ${f.numero} ${para} por ${d.nome}`)]);
+    return { ok: true, estado: para };
+  });
 
   // --- Clientes --------------------------------------------------------------
   app.get("/v1/clientes", async (p) => ({ clientes: await varios("SELECT c.id, c.nome, c.nif, c.email, c.telefone, c.endereco, COUNT(p.id) AS processos FROM clientes c LEFT JOIN processos p ON p.cliente_id = c.id WHERE c.org_id = ? GROUP BY c.id ORDER BY c.nome", (await exigir(p)).org_id) }));
   app.post("/v1/clientes", async (p, r) => { const u = await exigir(p); const d = cliente.parse(p.body); const c = id(); await correr("INSERT INTO clientes VALUES (?,?,?,?,?,?,?,?)", c, u.org_id, d.nome, d.nif, d.email, d.telefone, d.endereco, agora()); return r.code(201).send({ id: c }); });
   app.put("/v1/clientes/:id", async (p) => { const u = await exigir(p); const d = cliente.parse(p.body); const n = await correr("UPDATE clientes SET nome=?, nif=?, email=?, telefone=?, endereco=? WHERE id=? AND org_id=?", d.nome, d.nif, d.email, d.telefone, d.endereco, pid(p), u.org_id); if (!n) throw new ErroHttp(404, "Cliente inexistente."); return { ok: true }; });
-  app.delete("/v1/clientes/:id", async (p) => { const u = await exigir(p); await lote([["UPDATE processos SET cliente_id = NULL WHERE cliente_id = ? AND org_id = ?", pid(p), u.org_id], ["DELETE FROM clientes WHERE id = ? AND org_id = ?", pid(p), u.org_id]]); return { ok: true }; });
+  app.delete("/v1/clientes/:id", async (p) => { const u = await exigir(p); await lote([["UPDATE processos SET cliente_id = NULL WHERE cliente_id = ? AND org_id = ?", pid(p), u.org_id], ["UPDATE proformas SET cliente_id = NULL WHERE cliente_id = ? AND org_id = ?", pid(p), u.org_id], ["DELETE FROM clientes WHERE id = ? AND org_id = ?", pid(p), u.org_id]]); return { ok: true }; });
 
   // --- Documentos ------------------------------------------------------------
   type LinhaDoc = { id: string; tipo: string; titulo: string; referencia: string; conteudo: string; criado_em: string; processo_id: string | null };

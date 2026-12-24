@@ -44,8 +44,8 @@ test("demonstração traz dados e painel coerente", async () => {
 test("assistente: gera, continua a conversa e aprende a taxa confirmada", async () => {
   const c = await conta("/v1/auth/demo");
   const { j: a } = await pedir(c, "POST", "/v1/assistente", { mensagem: "10 laptops da China, 8.000 USD CIF, câmbio 920, para Luanda" });
-  assert.equal(a.motor, "regras"); assert.equal(a.simulacao.linhas[0].codigo, "8471.30"); assert.equal(a.simulacao.completo, false);
-  await pedir(c, "PUT", "/v1/pauta/8471.30/taxa", { direitos: 10 });
+  assert.equal(a.motor, "regras"); assert.equal(a.simulacao.linhas[0].codigo, "8471.30.00"); assert.equal(a.simulacao.completo, true); assert.equal(a.simulacao.linhas[0].taxas.fonteDireitos, "digitalizada");
+  await pedir(c, "PUT", "/v1/pauta/8471.30.00/taxa", { direitos: 10 });
   const { j: b } = await pedir(c, "POST", "/v1/assistente", { mensagem: "muda para o Lobito", anterior: a.extraccao });
   assert.equal(b.simulacao.operacao.estancia, "AOLOB"); assert.equal(b.simulacao.completo, true); assert.equal(b.simulacao.totais.direitos, 736_000);
 });
@@ -70,4 +70,32 @@ test("eliminar cliente mantém o processo; eliminar processo leva os documentos"
   await pedir(c, "DELETE", `/v1/processos/${p.id}`);
   assert.equal((await pedir(c, "GET", `/v1/processos/${p.id}`)).r.statusCode, 404);
   assert.equal((await pedir(c, "GET", "/v1/documentos")).j.documentos.length, 0);
+});
+
+test("facturação: rascunho, envio, aceitação pelo cliente e pagamento", async () => {
+  const c = await conta("/v1/auth/registar", { nome: "Lia Teste", email: "lia@exemplo.test", senha: "senha-de-teste-5" });
+  const { j: cli } = await pedir(c, "POST", "/v1/clientes", { nome: "Cliente Um" });
+  const { j: p } = await pedir(c, "POST", "/v1/processos", { titulo: "Arroz", operacao, cliente_id: cli.id });
+  const { j: s } = await pedir(c, "GET", `/v1/processos/${p.id}/proforma`);
+  assert.equal(s.linhas[0].preco, 45_000); assert.equal(s.linhas.at(-1).iva, 0, "as imposições pagas por conta do cliente não levam IVA");
+  const { j: a } = await pedir(c, "POST", "/v1/proformas", { processo_id: p.id, linhas: s.linhas });
+  const { j: f } = await pedir(c, "GET", `/v1/proformas/${a.id}`);
+  assert.match(f.numero, /^PP \d{4}\/0001$/); assert.equal(f.cliente_nome, "Cliente Um"); assert.equal(f.totais.iva, 6300);
+  const publico = `/v1/publico/proformas/${f.token}`;
+  assert.equal((await app.inject(publico)).statusCode, 404, "um rascunho não é público");
+  assert.equal((await pedir(c, "POST", `/v1/proformas/${a.id}/estado`, { estado: "paga" })).r.statusCode, 409);
+  await pedir(c, "POST", `/v1/proformas/${a.id}/estado`, { estado: "enviada" });
+  assert.equal((await pedir(c, "PUT", `/v1/proformas/${a.id}`, { linhas: s.linhas })).r.statusCode, 409, "depois de enviada não se edita");
+  const visto = await app.inject(publico); assert.equal(visto.statusCode, 200); assert.ok(!visto.body.includes(f.token) && !visto.body.includes(p.id));
+  assert.equal((await app.inject({ method: "POST", url: publico, payload: { aceita: true, nome: "Sr. Um" } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: publico, payload: { aceita: false, nome: "Outro" } })).statusCode, 409);
+  const { j: n } = await pedir(c, "GET", "/v1/notificacoes"); const aviso = n.alertas.find((x: { id: string }) => x.id === `${a.id}-aceite`); assert.equal(aviso.lido, false);
+  await pedir(c, "POST", "/v1/notificacoes/lidas", { ids: [aviso.id] });
+  assert.equal((await pedir(c, "GET", "/v1/notificacoes")).j.alertas.find((x: { id: string }) => x.id === aviso.id).lido, true);
+  await pedir(c, "POST", `/v1/proformas/${a.id}/estado`, { estado: "paga" });
+  assert.equal((await pedir(c, "GET", "/v1/painel")).j.facturacao.recebido, f.total);
+  assert.equal((await pedir(c, "GET", `/v1/proformas/${a.id}/pdf`)).r.rawPayload.subarray(0, 5).toString(), "%PDF-");
+  const outro = await conta("/v1/auth/demo");
+  assert.equal((await pedir(outro, "GET", `/v1/proformas/${a.id}`)).r.statusCode, 404, "isolamento entre organizações");
+  assert.equal((await pedir(outro, "POST", "/v1/proformas", { processo_id: p.id, linhas: s.linhas })).r.statusCode, 404);
 });

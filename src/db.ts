@@ -30,6 +30,13 @@ CREATE TABLE IF NOT EXISTS documentos (
 CREATE TABLE IF NOT EXISTS taxas (
   org_id TEXT NOT NULL REFERENCES organizacoes(id) ON DELETE CASCADE, codigo TEXT NOT NULL, direitos REAL, iec REAL, atualizado_em TEXT NOT NULL,
   PRIMARY KEY (org_id, codigo));
+CREATE TABLE IF NOT EXISTS proformas (
+  id TEXT PRIMARY KEY, org_id TEXT NOT NULL REFERENCES organizacoes(id) ON DELETE CASCADE, processo_id TEXT REFERENCES processos(id) ON DELETE SET NULL,
+  cliente_id TEXT REFERENCES clientes(id) ON DELETE SET NULL, numero TEXT NOT NULL, estado TEXT NOT NULL, linhas TEXT NOT NULL, notas TEXT NOT NULL DEFAULT '',
+  total REAL NOT NULL, token TEXT NOT NULL UNIQUE, criado_em TEXT NOT NULL, enviada_em TEXT, vence_em TEXT, respondida_em TEXT, respondida_por TEXT, paga_em TEXT, UNIQUE (org_id, numero));
+CREATE TABLE IF NOT EXISTS avisos_lidos (
+  utilizador_id TEXT NOT NULL REFERENCES utilizadores(id) ON DELETE CASCADE, aviso_id TEXT NOT NULL, lido_em TEXT NOT NULL, PRIMARY KEY (utilizador_id, aviso_id));
+CREATE INDEX IF NOT EXISTS i_proformas ON proformas(org_id, criado_em);
 CREATE INDEX IF NOT EXISTS i_processos ON processos(org_id, atualizado_em);
 CREATE INDEX IF NOT EXISTS i_documentos ON documentos(org_id, criado_em);
 CREATE INDEX IF NOT EXISTS i_eventos ON eventos(processo_id);

@@ -100,6 +100,7 @@ export function calcular(op: Operacao, confirmadas: TaxasConfirmadas = {}, hoje 
     const relevante = op.regime.startsWith("IM") && op.regime !== "IM6";
     if (relevante && tDireitos === null) { faltaTaxa = true; avisos.push(`${artigo.codigo}: taxa de direitos por confirmar na Pauta oficial. O total abaixo ainda não a inclui.`); }
     if (relevante && tIec === null) { faltaTaxa = true; avisos.push(`${artigo.codigo}: taxa de IEC por confirmar (a tabela legal mudou ou depende do desdobramento nacional).`); }
+    if (relevante && fonte === "digitalizada") avisos.push(`${artigo.codigo}: taxa lida por digitalização${artigo.pagina ? ` na página ${artigo.pagina} do ficheiro da` : " da"} Pauta 2024. Confira-a antes de submeter.`);
     if (relevante && fonte === "secundaria") avisos.push(`${artigo.codigo}: a taxa vem de fonte secundária. Confirme-a na Pauta oficial.`);
     if (daPauta !== null && tDireitos !== daPauta) avisos.push(`${artigo.codigo}: a taxa da Pauta é ${daPauta}%, mas em ${ANO_TAXA_MINIMA} aplica-se o mínimo de 5% (Lei n.º 14/25, art. 31.º).`);
     if (!artigo.nacional) avisos.push(`${artigo.codigo} tem 6 dígitos (código internacional). Confirme o desdobramento nacional de 8 dígitos antes de submeter o DU.`);
@@ -136,7 +137,7 @@ export function calcular(op: Operacao, confirmadas: TaxasConfirmadas = {}, hoje 
     totais: { valorFactura: arredondar(factura), frete, seguro, valorAduaneiro, direitos, iec, emolumentos, iva, aPagar, garantia, custoTotal: arredondar(valorAduaneiro + aPagar + op.outrasDespesas) },
     completo: !!cambio && factura > 0 && !faltaTaxa,
     avisos: [...new Set(avisos)],
-    documentos: documentosExigidos({ regime: op.regime, via: op.via, artigos }),
+    documentos: documentosExigidos({ regime: op.regime, via: op.via, artigos, valorUsd: op.moeda === "USD" ? factura : null }),
     prazo: prazoDeclaracao(op.via, artigos),
   };
 }

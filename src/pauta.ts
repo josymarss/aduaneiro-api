@@ -1,5 +1,6 @@
 import catalogoJson from "../data/catalogo.json" with { type: "json" };
 import iecJson from "../data/iec.json" with { type: "json" };
+import pauta18Json from "../data/pauta-18-97.json" with { type: "json" };
 import pautaJson from "../data/pauta.json" with { type: "json" };
 import { termos } from "./texto.ts";
 
@@ -7,7 +8,7 @@ type LinhaOficial = { codigo: string; descricao: string; posicao: string; subpos
 type LinhaIec = { codigo: string; descricao: string; taxa: number };
 type LinhaCatalogo = { codigo: string; descricao: string; unidade: string; sinonimos: string[] };
 
-export type FonteTaxa = "oficial" | "secundaria" | "utilizador" | "por_confirmar";
+export type FonteTaxa = "oficial" | "digitalizada" | "secundaria" | "utilizador" | "por_confirmar";
 export type Artigo = {
   codigo: string;
   descricao: string;
@@ -20,10 +21,14 @@ export type Artigo = {
   iec: number | null;
   /** 8 dígitos = linha nacional; 6 = só o código internacional. */
   nacional: boolean;
+  /** Página do Diário da República de onde a taxa foi lida (capítulos 18 a 97). */
+  pagina?: number;
   sinonimos: string[];
 };
 
 const oficial: LinhaOficial[] = pautaJson;
+/** Capítulos 18 a 97, lidos por OCR do Diário da República (ver README). `null` = ilegível: fica por confirmar. */
+const digitalizada = pauta18Json as unknown as { posicoes: Record<string, string>; linhas: Array<[codigo: string, descricao: string, unidade: string, direitos: number | null, pagina: number]> };
 const iec: LinhaIec[] = iecJson;
 const catalogo: { itens: LinhaCatalogo[]; sinonimosPauta: Record<string, string> } = catalogoJson;
 
@@ -60,13 +65,32 @@ for (const l of oficial) {
     sinonimos: catalogo.sinonimosPauta[l.codigo]?.split(",") ?? [],
   });
 }
+const filhosDe = new Map<string, string[]>();
+for (const [codigo, descricao, unidade, direitos, pagina] of digitalizada.linhas) {
+  const posicao = digitalizada.posicoes[codigo.slice(0, 4)] ?? "";
+  const generica = /^outr[oa]s?\b/i.test(descricao) || descricao.length < 14;
+  artigos.set(codigo, {
+    codigo, descricao: generica && posicao ? `${posicao}: ${descricao}` : descricao, posicao, capitulo: codigo.slice(0, 2), unidade, direitos,
+    fonteDireitos: direitos === null ? "por_confirmar" : "digitalizada", iec: taxaIec(codigo), nacional: true, pagina, sinonimos: [],
+  });
+  const sub = codigo.slice(0, 7);
+  filhosDe.set(sub, [...(filhosDe.get(sub) ?? []), codigo]);
+}
 const acrescentar = (codigo: string, descricao: string, unidade: string, sinonimos: string[]) => {
   if (artigos.has(codigo)) return;
+  const filhos = filhosDe.get(codigo) ?? [];
+  // Uma só linha nacional: o código de 6 dígitos e os seus sinónimos passam para ela.
+  if (filhos.length === 1) { artigos.get(filhos[0])!.sinonimos.push(...sinonimos); return; }
+  // Várias linhas: o nome corrente leva a todas, para se escolher a que serve.
+  for (const f of filhos) artigos.get(f)!.sinonimos.push(...sinonimos);
+  const taxasFilhos = new Set(filhos.map((f) => artigos.get(f)!.direitos));
+  // Todas as linhas nacionais com a mesma taxa: o desdobramento não muda o valor.
+  const comum = taxasFilhos.size === 1 ? [...taxasFilhos][0] : null;
   const secundaria = secundarias[codigo];
   artigos.set(codigo, {
     codigo, descricao, posicao: "", capitulo: codigo.slice(0, 2), unidade,
-    direitos: secundaria ?? null,
-    fonteDireitos: secundaria === undefined ? "por_confirmar" : "secundaria",
+    direitos: comum ?? secundaria ?? null,
+    fonteDireitos: comum !== null ? "digitalizada" : secundaria === undefined ? "por_confirmar" : "secundaria",
     iec: taxaIec(codigo),
     nacional: codigo.length === 10,
     sinonimos,
@@ -87,14 +111,15 @@ export function formatarCodigo(bruto: string): string | null {
 }
 
 /**
- * Resolve um código. Nos capítulos 1 a 17 a Pauta está completa: o que não consta é rejeitado.
- * Nos restantes aceita-se um código bem formado, sem taxa e marcado como não validado.
+ * Resolve um código. Nos capítulos 1 a 17 a Pauta está validada linha a linha: o que não consta é rejeitado.
+ * Nos restantes a leitura é por OCR e pode faltar uma linha: aceita-se um código bem formado, sem taxa.
  */
 export function resolverCodigo(bruto: string): Artigo | undefined {
   const c = formatarCodigo(bruto);
   if (!c) return undefined;
   const directo = artigos.get(c);
   if (directo) return directo;
+  if (c.length === 7 && filhosDe.get(c)?.length === 1) return artigos.get(filhosDe.get(c)![0]);
   const cap = Number(c.slice(0, 2));
   if (cap < 18) {
     if (c.length === 10) return undefined;
@@ -150,6 +175,6 @@ export function pesquisar(consulta: string, limite = 10): Resultado[] {
 
 export const cobertura = {
   linhas: todos.length,
-  oficiais: oficial.length,
+  oficiais: todos.filter((a) => a.nacional && (a.fonteDireitos === "oficial" || a.fonteDireitos === "digitalizada")).length,
   porConfirmar: todos.filter((a) => a.direitos === null).length,
 };

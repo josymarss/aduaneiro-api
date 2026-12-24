@@ -80,33 +80,41 @@ export async function atualizar(org: string, p: Processo, m: Partial<NovoProcess
   ]);
 }
 
-export type Alerta = { id: string; nivel: "urgente" | "aviso" | "info"; titulo: string; texto: string; processo_id: string; referencia: string };
+export type Alerta = { id: string; nivel: "urgente" | "aviso" | "info"; titulo: string; texto: string; processo_id: string; referencia: string; ligacao: string; lido?: boolean };
+/** Validade da licença até à cativação no banco (Decreto Presidencial n.º 126/20, art. 29.º). */
+const DIAS_LICENCA = 120;
 export function alertas(processos: Processo[], hoje = new Date()): Alerta[] {
   const r: Alerta[] = [];
   for (const p of processos) {
     if (p.estado === "concluido") continue;
-    const junta = (tipo: string, nivel: Alerta["nivel"], titulo: string, texto: string) => r.push({ id: `${p.id}-${tipo}`, nivel, titulo, texto, processo_id: p.id, referencia: p.referencia });
+    const junta = (tipo: string, nivel: Alerta["nivel"], titulo: string, texto: string) => r.push({ id: `${p.id}-${tipo}-${nivel}`, nivel, titulo, texto, processo_id: p.id, referencia: p.referencia, ligacao: `/dashboard/imports/${p.id}` });
     if (p.limite && ["rascunho", "documentacao"].includes(p.estado)) {
       const dias = Math.ceil((new Date(p.limite).getTime() - hoje.getTime()) / 864e5);
       if (dias < 0) junta("prazo", "urgente", "Prazo de declaração ultrapassado", `${p.titulo}: terminou há ${-dias} ${dias === -1 ? "dia" : "dias"}.`);
       else if (dias <= 10) junta("prazo", dias <= 3 ? "urgente" : "aviso", dias === 0 ? "O prazo termina hoje" : `Faltam ${dias} ${dias === 1 ? "dia" : "dias"} para declarar`, `${p.titulo}. ${p.simulacao.prazo.motivo}.`);
     }
+    if (p.transporte.licencaEm && ["rascunho", "documentacao"].includes(p.estado)) {
+      const dias = Math.ceil((new Date(p.transporte.licencaEm).getTime() + DIAS_LICENCA * 864e5 - hoje.getTime()) / 864e5);
+      if (dias < 0) junta("licenca", "urgente", "Licença caducada", `${p.titulo}: passaram os ${DIAS_LICENCA} dias de validade.`);
+      else if (dias <= 20) junta("licenca", "aviso", `Licença termina em ${dias} ${dias === 1 ? "dia" : "dias"}`, `${p.titulo}: confirme a cativação no banco.`);
+    }
     if (p.simulacao.linhas.some((l) => l.restricoes.some((x) => x.nivel === "proibida"))) junta("proibida", "urgente", "Mercadoria de importação proibida", `${p.titulo}: reveja os códigos.`);
     if (p.documentosEmFalta && p.estado !== "rascunho") junta("docs", "aviso", `${p.documentosEmFalta} ${p.documentosEmFalta === 1 ? "documento em falta" : "documentos em falta"}`, p.titulo);
     if (!p.simulacao.completo) junta("taxas", "info", "Cálculo incompleto", `${p.titulo}: há taxas, câmbio ou valores por confirmar.`);
   }
-  const ordem = { urgente: 0, aviso: 1, info: 2 };
-  return r.sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);
+  return ordenarAlertas(r);
 }
+const ordem = { urgente: 0, aviso: 1, info: 2 };
+export const ordenarAlertas = (r: Alerta[]) => r.sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);
 
-export async function painel(org: string, hoje = new Date()) {
+export async function painel(org: string, extras: Alerta[] = [], hoje = new Date()) {
   const ps = await listar(org);
   const meses = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 11 + i, 1)).toISOString().slice(0, 7))
     .map((mes) => { const d = ps.filter((p) => p.criado_em.startsWith(mes)); return { mes, valor: d.reduce((s, p) => s + p.simulacao.totais.valorAduaneiro, 0), imposicoes: d.reduce((s, p) => s + p.simulacao.totais.aPagar, 0), processos: d.length }; });
   const periodo = ps.filter((p) => p.criado_em.slice(0, 7) >= meses[0].mes);
   const soma = (f: (p: Processo) => number) => periodo.reduce((s, p) => s + f(p), 0);
   const agrupar = (f: (p: Processo) => Array<[string, number]>) => { const m = new Map<string, number>(); for (const p of periodo) for (const [k, v] of f(p)) m.set(k, (m.get(k) ?? 0) + v); return [...m].map(([chave, valor]) => ({ chave, valor })).sort((a, b) => b.valor - a.valor).slice(0, 6); };
-  const avisos = alertas(ps, hoje);
+  const avisos = ordenarAlertas([...alertas(ps, hoje), ...extras]);
   return {
     indicadores: {
       activos: ps.filter((p) => p.estado !== "concluido").length, concluidos: ps.filter((p) => p.estado === "concluido").length,
@@ -119,6 +127,8 @@ export async function painel(org: string, hoje = new Date()) {
     mercadorias: agrupar((p) => p.simulacao.linhas.map((l) => [l.codigo, l.valorAduaneiro])),
     origens: agrupar((p) => [[p.operacao.origem ?? "??", p.simulacao.totais.valorAduaneiro]]),
     alertas: avisos.slice(0, 5),
+    /** Prazos para declarar que ainda contam, do mais próximo ao mais distante. */
+    prazos: ps.filter((p) => p.limite && ["rascunho", "documentacao"].includes(p.estado)).sort((a, b) => a.limite!.localeCompare(b.limite!)).slice(0, 5).map((p) => ({ id: p.id, referencia: p.referencia, titulo: p.titulo, chegada: p.chegada!, limite: p.limite!, documentosEmFalta: p.documentosEmFalta })),
     recentes: ps.slice(0, 5).map((p) => ({ id: p.id, referencia: p.referencia, titulo: p.titulo, cliente: p.cliente_nome, estado: p.estado, aPagar: p.simulacao.totais.aPagar, completo: p.simulacao.completo, limite: p.limite })),
   };
 }

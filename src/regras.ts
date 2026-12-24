@@ -119,15 +119,16 @@ export function restricoes(a: Pick<Artigo, "codigo" | "descricao">): Restricao[]
 
 export type DocumentoExigido = { chave: string; nome: string; entidade: string; motivo: string; obrigatorio: boolean };
 
-export function documentosExigidos(p: { regime: Regime; via: Via; artigos: Array<Pick<Artigo, "codigo" | "descricao">> }): DocumentoExigido[] {
+export function documentosExigidos(p: { regime: Regime; via: Via; artigos: Array<Pick<Artigo, "codigo" | "descricao">>; valorUsd?: number | null }): DocumentoExigido[] {
   const via = vias.find((v) => v.codigo === p.via)!;
   const importa = p.regime.startsWith("IM");
+  const dispensada = p.valorUsd != null && p.valorUsd > 0 && p.valorUsd <= 5000;
   const docs: DocumentoExigido[] = [
     { chave: "factura", nome: "Factura comercial", entidade: "Fornecedor", motivo: "Sempre exigível (IPP, art. 18.º). A AGT pode pedir tradução para português.", obrigatorio: true },
     { chave: "transporte", nome: via.documento, entidade: "Transportador", motivo: "Comprova o transporte internacional.", obrigatorio: true },
     { chave: "packing", nome: "Lista de embalagem (packing list)", entidade: "Fornecedor", motivo: "Volumes, pesos e conteúdo de cada embalagem.", obrigatorio: true },
     { chave: "nif", nome: "NIF e registo de operador (REI/SICOEX)", entidade: "Ministério do Comércio", motivo: "Identificação do operador e acesso ao licenciamento.", obrigatorio: true },
-    { chave: "licenca", nome: `Licença de ${importa ? "importação" : "exportação"}`, entidade: "Ministério do Comércio (SICOEX)", motivo: "Exigida para mercadoria sujeita a licenciamento prévio (Decreto Presidencial n.º 126/20).", obrigatorio: p.regime === "IM4" || p.regime === "EX1" },
+    { chave: "licenca", nome: `Licença de ${importa ? "importação" : "exportação"}`, entidade: "Ministério do Comércio (SICOEX)", motivo: dispensada ? "Dispensada até USD 5.000 (Instrutivo n.º 8/2020 da AGT, n.º 4). Confirme se a mercadoria exige outra autorização." : "Número a indicar na casa 44 do DU. Válida 120 dias (Decreto Presidencial n.º 126/20, art. 29.º).", obrigatorio: (p.regime === "IM4" || p.regime === "EX1") && !dispensada },
   ];
   if (importa) docs.push({ chave: "origem", nome: "Certificado de origem", entidade: "Câmara de comércio do país de origem", motivo: "Prova da origem (IPP, art. 17.º).", obrigatorio: true });
   if (importa && p.via === "maritima") docs.push({ chave: "cnca", nome: "Certificado de embarque (CNCA/ARCCLA)", entidade: "Agente autorizado na origem", motivo: "Carga marítima para Angola. Obtém-se antes do embarque.", obrigatorio: true });

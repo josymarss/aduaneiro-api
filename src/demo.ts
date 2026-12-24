@@ -3,6 +3,7 @@ import type { ItemEntrada, Operacao } from "./calculo.ts";
 import { agora, id, lote, type Comando } from "./db.ts";
 import { construir } from "./documentos/modelo.ts";
 import { comandosCriar, evento, obter, type Estado } from "./processos.ts";
+import { comandoCriar, sugerir } from "./proformas.ts";
 import { cifrarSenha } from "./seguranca.ts";
 
 /** Dados inventados, só para estudo. Cada visitante recebe a sua cópia. */
@@ -32,8 +33,9 @@ export async function criarDemonstracao(): Promise<string> {
   // Apaga dependentes à mão: nem todas as bases SQLite alojadas aplicam ON DELETE CASCADE.
   const comandos: Comando[] = [
     [`DELETE FROM sessoes WHERE utilizador_id IN (SELECT id FROM utilizadores WHERE org_id IN ${antigas})`, limite],
+    [`DELETE FROM avisos_lidos WHERE utilizador_id IN (SELECT id FROM utilizadores WHERE org_id IN ${antigas})`, limite],
     [`DELETE FROM eventos WHERE processo_id IN (SELECT id FROM processos WHERE org_id IN ${antigas})`, limite],
-    ...["documentos", "processos", "clientes", "taxas", "utilizadores"].map((t): Comando => [`DELETE FROM ${t} WHERE org_id IN ${antigas}`, limite]),
+    ...["proformas", "documentos", "processos", "clientes", "taxas", "utilizadores"].map((t): Comando => [`DELETE FROM ${t} WHERE org_id IN ${antigas}`, limite]),
     ["DELETE FROM organizacoes WHERE demo = 1 AND criado_em < ?", limite],
   ];
   const org = id(), utilizador = id(), quando = agora();
@@ -43,6 +45,7 @@ export async function criarDemonstracao(): Promise<string> {
   const ids = clientes.map(([nome, nif]) => { const c = id(); comandos.push(["INSERT INTO clientes (id, org_id, nome, nif, endereco, criado_em) VALUES (?,?,?,?,?,?)", c, org, nome, nif, "Luanda", quando]); return c; });
   const hoje = new Date();
   const comDocumento: Array<{ pid: string; caso: Caso; criado: Date }> = [];
+  const comProforma: Array<{ pid: string; caso: Caso; criado: Date }> = [];
   for (const c of casos) {
     const criado = c.mes === 0 ? new Date(hoje.getTime() - 3600_000 * (3 + casos.indexOf(c))) : new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - c.mes, 8, 9));
     const { id: pid, comandos: novos } = comandosCriar(org, {
@@ -54,8 +57,19 @@ export async function criarDemonstracao(): Promise<string> {
     if (c.canal) comandos.push(evento(pid, `Canal ${c.canal} atribuído`, criado.toISOString()));
     if (c.estado === "concluido") comandos.push(evento(pid, "Estado: Desalfandegado", criado.toISOString()));
     if (["Leite em pó", "Carapau congelado"].includes(c.titulo)) comDocumento.push({ pid, caso: c, criado });
+    if (c.estado !== "rascunho") comProforma.push({ pid, caso: c, criado });
   }
   await lote(comandos);
+  const maisDias = (d: Date, n: number) => new Date(d.getTime() + n * 864e5).toISOString();
+  await lote(await Promise.all(comProforma.map(async ({ pid, caso: c, criado }): Promise<Comando> => {
+    const { linhas } = sugerir((await obter(org, pid))!);
+    const d = { processo_id: pid, cliente_id: ids[c.cliente], linhas };
+    const enviada = { criado_em: criado.toISOString(), enviada_em: criado.toISOString() };
+    if (c.estado === "concluido") return comandoCriar(org, { ...d, vence_em: maisDias(criado, 15) }, { ...enviada, estado: "paga", respondida_em: maisDias(criado, 1), respondida_por: "Cliente de exemplo", paga_em: maisDias(criado, 9) }).comando;
+    if (c.estado === "documentacao") return comandoCriar(org, { ...d, vence_em: maisDias(hoje, 12) }, { ...enviada, estado: "enviada" }).comando;
+    if (c.estado === "verificacao") return comandoCriar(org, { ...d, vence_em: maisDias(hoje, 6) }, { ...enviada, estado: "aceite", respondida_em: maisDias(criado, 2), respondida_por: "Cliente de exemplo" }).comando;
+    return comandoCriar(org, { ...d, vence_em: maisDias(hoje, -4) }, { ...enviada, estado: "aceite", respondida_em: maisDias(criado, 2), respondida_por: "Cliente de exemplo" }).comando;
+  })));
   await lote(await Promise.all(comDocumento.map(async ({ pid, caso: c, criado }): Promise<Comando> => {
     const p = (await obter(org, pid))!;
     const doc = construir("du", p.simulacao, { importador: { nome: clientes[c.cliente][0], nif: clientes[c.cliente][1] }, fornecedor: p.fornecedor, transporte: p.transporte, recebidos: p.recebidos, despachante: { nome: "Despachos Exemplo", cedula: "EX-000" } }, p.referencia, criado);
