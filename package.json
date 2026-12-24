@@ -1,0 +1,29 @@
+{
+  "name": "aduaneiro-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --watch src/server.ts",
+    "start": "node --env-file-if-exists=.env src/server.ts",
+    "test": "node --test 'test/*.test.ts'",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fastify/multipart": "^10.1.10",
+    "docx": "^9.20.0",
+    "fastify": "^5.12.10",
+    "openai": "^7.82.1",
+    "pdfkit": "^0.21.0",
+    "unpdf": "^3.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/pdfkit": "^0.17.7",
+    "typescript": "^7.1.2"
+  }
+}

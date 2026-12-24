@@ -1,0 +1,1549 @@
+{
+ "itens": [
+  {
+   "codigo": "1806.32",
+   "descricao": "Chocolate em tabletes, barras ou paus, não recheado",
+   "unidade": "Kg",
+   "sinonimos": [
+    "chocolate",
+    "tablete chocolate"
+   ]
+  },
+  {
+   "codigo": "1902.19",
+   "descricao": "Massas alimentícias não cozidas, sem ovos",
+   "unidade": "Kg",
+   "sinonimos": [
+    "massa",
+    "esparguete",
+    "macarrao",
+    "massa alimenticia"
+   ]
+  },
+  {
+   "codigo": "1905.31",
+   "descricao": "Bolachas e biscoitos adicionados de edulcorantes",
+   "unidade": "Kg",
+   "sinonimos": [
+    "bolacha",
+    "biscoito"
+   ]
+  },
+  {
+   "codigo": "1901.10",
+   "descricao": "Preparações para alimentação de lactentes e crianças",
+   "unidade": "Kg",
+   "sinonimos": [
+    "leite infantil",
+    "papa infantil",
+    "formula infantil"
+   ]
+  },
+  {
+   "codigo": "2002.90",
+   "descricao": "Tomates preparados ou conservados (concentrado de tomate)",
+   "unidade": "Kg",
+   "sinonimos": [
+    "massa tomate",
+    "concentrado tomate",
+    "polpa tomate"
+   ]
+  },
+  {
+   "codigo": "2009.89",
+   "descricao": "Sumos (sucos) de fruta",
+   "unidade": "L",
+   "sinonimos": [
+    "sumo",
+    "suco"
+   ]
+  },
+  {
+   "codigo": "2103.20",
+   "descricao": "Ketchup e outros molhos de tomate",
+   "unidade": "Kg",
+   "sinonimos": [
+    "ketchup",
+    "molho tomate"
+   ]
+  },
+  {
+   "codigo": "2104.10",
+   "descricao": "Preparações para caldos e sopas",
+   "unidade": "Kg",
+   "sinonimos": [
+    "caldo",
+    "caldo galinha",
+    "sopa"
+   ]
+  },
+  {
+   "codigo": "2106.90",
+   "descricao": "Preparações alimentícias não especificadas",
+   "unidade": "Kg",
+   "sinonimos": [
+    "suplemento alimentar",
+    "preparacao alimenticia"
+   ]
+  },
+  {
+   "codigo": "2201.10",
+   "descricao": "Águas minerais e águas gaseificadas",
+   "unidade": "L",
+   "sinonimos": [
+    "agua mineral",
+    "agua engarrafada"
+   ]
+  },
+  {
+   "codigo": "2202.10.00",
+   "descricao": "Refrigerantes e águas adicionadas de açúcar",
+   "unidade": "L",
+   "sinonimos": [
+    "refrigerante",
+    "gasosa",
+    "refresco"
+   ]
+  },
+  {
+   "codigo": "2203.00.00",
+   "descricao": "Cervejas de malte",
+   "unidade": "L",
+   "sinonimos": [
+    "cerveja"
+   ]
+  },
+  {
+   "codigo": "2204.21.00",
+   "descricao": "Vinhos em recipientes até 2 L",
+   "unidade": "L",
+   "sinonimos": [
+    "vinho",
+    "garrafa vinho"
+   ]
+  },
+  {
+   "codigo": "2204.10.10",
+   "descricao": "Champanhe",
+   "unidade": "L",
+   "sinonimos": [
+    "champanhe"
+   ]
+  },
+  {
+   "codigo": "2208.30.00",
+   "descricao": "Uísques",
+   "unidade": "L",
+   "sinonimos": [
+    "uisque",
+    "whisky"
+   ]
+  },
+  {
+   "codigo": "2208.50.00",
+   "descricao": "Gin e genebra",
+   "unidade": "L",
+   "sinonimos": [
+    "gin"
+   ]
+  },
+  {
+   "codigo": "2208.60.00",
+   "descricao": "Vodca",
+   "unidade": "L",
+   "sinonimos": [
+    "vodca",
+    "vodka"
+   ]
+  },
+  {
+   "codigo": "2309.90",
+   "descricao": "Preparações para alimentação de animais",
+   "unidade": "Kg",
+   "sinonimos": [
+    "racao",
+    "racao animal"
+   ]
+  },
+  {
+   "codigo": "2402.20.00",
+   "descricao": "Cigarros que contenham tabaco",
+   "unidade": "U",
+   "sinonimos": [
+    "cigarro",
+    "tabaco"
+   ]
+  },
+  {
+   "codigo": "2501.00",
+   "descricao": "Sal",
+   "unidade": "Kg",
+   "sinonimos": [
+    "sal",
+    "sal cozinha"
+   ]
+  },
+  {
+   "codigo": "2523.29",
+   "descricao": "Cimento Portland, excepto branco",
+   "unidade": "Kg",
+   "sinonimos": [
+    "cimento",
+    "saco cimento"
+   ]
+  },
+  {
+   "codigo": "2710.12.12",
+   "descricao": "Gasolinas",
+   "unidade": "L",
+   "sinonimos": [
+    "gasolina"
+   ]
+  },
+  {
+   "codigo": "2710.12.14",
+   "descricao": "Gasóleo",
+   "unidade": "L",
+   "sinonimos": [
+    "gasoleo",
+    "diesel"
+   ]
+  },
+  {
+   "codigo": "2710.19.23",
+   "descricao": "Óleos lubrificantes",
+   "unidade": "L",
+   "sinonimos": [
+    "lubrificante",
+    "oleo motor"
+   ]
+  },
+  {
+   "codigo": "2711.13.00",
+   "descricao": "Butano liquefeito",
+   "unidade": "Kg",
+   "sinonimos": [
+    "gas butano",
+    "butano"
+   ]
+  },
+  {
+   "codigo": "2828.90",
+   "descricao": "Hipocloritos (lixívia)",
+   "unidade": "Kg",
+   "sinonimos": [
+    "lixivia",
+    "hipoclorito"
+   ]
+  },
+  {
+   "codigo": "3002.41",
+   "descricao": "Vacinas para medicina humana",
+   "unidade": "Kg",
+   "sinonimos": [
+    "vacina"
+   ]
+  },
+  {
+   "codigo": "3004.20",
+   "descricao": "Medicamentos com antibióticos, para venda a retalho",
+   "unidade": "Kg",
+   "sinonimos": [
+    "antibiotico",
+    "amoxicilina"
+   ]
+  },
+  {
+   "codigo": "3004.90",
+   "descricao": "Outros medicamentos, para venda a retalho",
+   "unidade": "Kg",
+   "sinonimos": [
+    "medicamento",
+    "farmaco",
+    "comprimido",
+    "paracetamol"
+   ]
+  },
+  {
+   "codigo": "3005.90",
+   "descricao": "Pastas, gazes, ataduras e pensos",
+   "unidade": "Kg",
+   "sinonimos": [
+    "gaze",
+    "atadura",
+    "penso",
+    "curativo"
+   ]
+  },
+  {
+   "codigo": "3102.10",
+   "descricao": "Ureia",
+   "unidade": "Kg",
+   "sinonimos": [
+    "ureia"
+   ]
+  },
+  {
+   "codigo": "3105.20",
+   "descricao": "Adubos com azoto, fósforo e potássio (NPK)",
+   "unidade": "Kg",
+   "sinonimos": [
+    "adubo",
+    "fertilizante",
+    "npk"
+   ]
+  },
+  {
+   "codigo": "3208.90",
+   "descricao": "Tintas e vernizes em meio não aquoso",
+   "unidade": "Kg",
+   "sinonimos": [
+    "verniz",
+    "tinta esmalte"
+   ]
+  },
+  {
+   "codigo": "3209.10",
+   "descricao": "Tintas à base de polímeros acrílicos, em meio aquoso",
+   "unidade": "Kg",
+   "sinonimos": [
+    "tinta",
+    "tinta parede",
+    "tinta acrilica"
+   ]
+  },
+  {
+   "codigo": "3303.00",
+   "descricao": "Perfumes e águas-de-colónia",
+   "unidade": "Kg",
+   "sinonimos": [
+    "perfume",
+    "colonia"
+   ]
+  },
+  {
+   "codigo": "3304.99",
+   "descricao": "Produtos de beleza e cuidados da pele",
+   "unidade": "Kg",
+   "sinonimos": [
+    "cosmetico",
+    "creme pele",
+    "maquilhagem",
+    "creme corporal"
+   ]
+  },
+  {
+   "codigo": "3305.10",
+   "descricao": "Champôs",
+   "unidade": "Kg",
+   "sinonimos": [
+    "champo",
+    "shampoo"
+   ]
+  },
+  {
+   "codigo": "3305.90",
+   "descricao": "Outras preparações capilares",
+   "unidade": "Kg",
+   "sinonimos": [
+    "creme cabelo",
+    "desfrisante"
+   ]
+  },
+  {
+   "codigo": "3306.10",
+   "descricao": "Dentífricos",
+   "unidade": "Kg",
+   "sinonimos": [
+    "pasta dentes",
+    "dentifrico"
+   ]
+  },
+  {
+   "codigo": "3401.11",
+   "descricao": "Sabões de toucador",
+   "unidade": "Kg",
+   "sinonimos": [
+    "sabonete",
+    "sabao toucador"
+   ]
+  },
+  {
+   "codigo": "3401.19",
+   "descricao": "Outros sabões",
+   "unidade": "Kg",
+   "sinonimos": [
+    "sabao"
+   ]
+  },
+  {
+   "codigo": "3402.50",
+   "descricao": "Preparações para lavagem acondicionadas para retalho",
+   "unidade": "Kg",
+   "sinonimos": [
+    "detergente",
+    "detergente roupa"
+   ]
+  },
+  {
+   "codigo": "3808.91",
+   "descricao": "Insecticidas",
+   "unidade": "Kg",
+   "sinonimos": [
+    "insecticida",
+    "inseticida"
+   ]
+  },
+  {
+   "codigo": "3808.94",
+   "descricao": "Desinfectantes",
+   "unidade": "Kg",
+   "sinonimos": [
+    "desinfectante",
+    "alcool gel"
+   ]
+  },
+  {
+   "codigo": "3917.23",
+   "descricao": "Tubos rígidos de polímeros de cloreto de vinilo (PVC)",
+   "unidade": "Kg",
+   "sinonimos": [
+    "tubo pvc",
+    "tubagem pvc"
+   ]
+  },
+  {
+   "codigo": "3923.30",
+   "descricao": "Garrafões, garrafas e frascos de plástico",
+   "unidade": "Kg",
+   "sinonimos": [
+    "garrafa plastico",
+    "embalagem plastica"
+   ]
+  },
+  {
+   "codigo": "3924.10",
+   "descricao": "Serviços de mesa e artigos de cozinha, de plástico",
+   "unidade": "Kg",
+   "sinonimos": [
+    "loica plastico",
+    "recipiente plastico"
+   ]
+  },
+  {
+   "codigo": "3926.90.90",
+   "descricao": "Outras obras de plástico (palhinhas)",
+   "unidade": "Kg",
+   "sinonimos": [
+    "palhinha"
+   ]
+  },
+  {
+   "codigo": "4011.10",
+   "descricao": "Pneus novos para automóveis de passageiros",
+   "unidade": "U",
+   "sinonimos": [
+    "pneu",
+    "pneu carro",
+    "pneu automovel"
+   ]
+  },
+  {
+   "codigo": "4011.20",
+   "descricao": "Pneus novos para autocarros ou camiões",
+   "unidade": "U",
+   "sinonimos": [
+    "pneu camiao",
+    "pneu autocarro"
+   ]
+  },
+  {
+   "codigo": "4012.20.00",
+   "descricao": "Pneumáticos usados",
+   "unidade": "U",
+   "sinonimos": [
+    "pneu usado"
+   ]
+  },
+  {
+   "codigo": "4015.12",
+   "descricao": "Luvas de borracha para usos médicos",
+   "unidade": "Kg",
+   "sinonimos": [
+    "luva medica",
+    "luva cirurgica",
+    "luva latex"
+   ]
+  },
+  {
+   "codigo": "4202.12",
+   "descricao": "Malas e maletas com superfície de plástico ou têxtil",
+   "unidade": "U",
+   "sinonimos": [
+    "mala viagem",
+    "mala"
+   ]
+  },
+  {
+   "codigo": "4202.92",
+   "descricao": "Mochilas e sacos com superfície de plástico ou têxtil",
+   "unidade": "U",
+   "sinonimos": [
+    "mochila"
+   ]
+  },
+  {
+   "codigo": "4407.11",
+   "descricao": "Madeira serrada, de pinho",
+   "unidade": "m3",
+   "sinonimos": [
+    "madeira serrada",
+    "madeira pinho"
+   ]
+  },
+  {
+   "codigo": "4412.33",
+   "descricao": "Madeira contraplacada",
+   "unidade": "m3",
+   "sinonimos": [
+    "contraplacado"
+   ]
+  },
+  {
+   "codigo": "4802.56",
+   "descricao": "Papel para escrita e impressão, em folhas (A4)",
+   "unidade": "Kg",
+   "sinonimos": [
+    "papel a4",
+    "resma",
+    "resma papel",
+    "papel impressao"
+   ]
+  },
+  {
+   "codigo": "4818.10",
+   "descricao": "Papel higiénico",
+   "unidade": "Kg",
+   "sinonimos": [
+    "papel higienico"
+   ]
+  },
+  {
+   "codigo": "4820.20",
+   "descricao": "Cadernos",
+   "unidade": "Kg",
+   "sinonimos": [
+    "caderno",
+    "caderno escolar"
+   ]
+  },
+  {
+   "codigo": "4901.99",
+   "descricao": "Livros, brochuras e impressos semelhantes",
+   "unidade": "Kg",
+   "sinonimos": [
+    "livro",
+    "manual escolar"
+   ]
+  },
+  {
+   "codigo": "5208.52",
+   "descricao": "Tecidos de algodão estampados",
+   "unidade": "m2",
+   "sinonimos": [
+    "tecido algodao",
+    "pano",
+    "samakaka"
+   ]
+  },
+  {
+   "codigo": "6109.10",
+   "descricao": "T-shirts e camisolas interiores, de malha, de algodão",
+   "unidade": "U",
+   "sinonimos": [
+    "t-shirt",
+    "tshirt",
+    "camisola algodao"
+   ]
+  },
+  {
+   "codigo": "6203.42",
+   "descricao": "Calças de algodão, para homem",
+   "unidade": "U",
+   "sinonimos": [
+    "calca homem",
+    "calca jeans",
+    "jeans"
+   ]
+  },
+  {
+   "codigo": "6204.42",
+   "descricao": "Vestidos de algodão",
+   "unidade": "U",
+   "sinonimos": [
+    "vestido"
+   ]
+  },
+  {
+   "codigo": "6205.20",
+   "descricao": "Camisas de algodão, para homem",
+   "unidade": "U",
+   "sinonimos": [
+    "camisa"
+   ]
+  },
+  {
+   "codigo": "6309.00",
+   "descricao": "Artigos de vestuário usados (fardo)",
+   "unidade": "Kg",
+   "sinonimos": [
+    "roupa usada",
+    "fardo",
+    "fardo roupa"
+   ]
+  },
+  {
+   "codigo": "6403.99",
+   "descricao": "Outro calçado com parte superior de couro",
+   "unidade": "par",
+   "sinonimos": [
+    "sapato couro",
+    "calcado couro"
+   ]
+  },
+  {
+   "codigo": "6404.11",
+   "descricao": "Calçado para desporto com parte superior têxtil",
+   "unidade": "par",
+   "sinonimos": [
+    "tenis",
+    "sapatilha",
+    "calcado desporto"
+   ]
+  },
+  {
+   "codigo": "6402.99",
+   "descricao": "Outro calçado de borracha ou plástico",
+   "unidade": "par",
+   "sinonimos": [
+    "chinelo",
+    "calcado plastico"
+   ]
+  },
+  {
+   "codigo": "6907.21",
+   "descricao": "Ladrilhos de cerâmica",
+   "unidade": "m2",
+   "sinonimos": [
+    "azulejo",
+    "mosaico",
+    "ladrilho",
+    "ceramica"
+   ]
+  },
+  {
+   "codigo": "6910.10",
+   "descricao": "Sanitários de porcelana",
+   "unidade": "U",
+   "sinonimos": [
+    "sanita",
+    "lavatorio",
+    "louca sanitaria"
+   ]
+  },
+  {
+   "codigo": "6911.10",
+   "descricao": "Louça de mesa de porcelana",
+   "unidade": "Kg",
+   "sinonimos": [
+    "louca",
+    "loica",
+    "prato porcelana"
+   ]
+  },
+  {
+   "codigo": "7010.90",
+   "descricao": "Garrafas e frascos de vidro",
+   "unidade": "Kg",
+   "sinonimos": [
+    "garrafa vidro",
+    "frasco vidro"
+   ]
+  },
+  {
+   "codigo": "7113.19.00",
+   "descricao": "Artigos de joalharia de metais preciosos",
+   "unidade": "g",
+   "sinonimos": [
+    "joia",
+    "ouro",
+    "colar ouro",
+    "anel ouro"
+   ]
+  },
+  {
+   "codigo": "7210.41",
+   "descricao": "Chapas de ferro ou aço, onduladas, galvanizadas",
+   "unidade": "Kg",
+   "sinonimos": [
+    "chapa zinco",
+    "chapa ondulada",
+    "chapa galvanizada"
+   ]
+  },
+  {
+   "codigo": "7214.20",
+   "descricao": "Barras de ferro ou aço para betão (varão nervurado)",
+   "unidade": "Kg",
+   "sinonimos": [
+    "varao",
+    "varao ferro",
+    "ferro construcao",
+    "vergalhao"
+   ]
+  },
+  {
+   "codigo": "7216.33",
+   "descricao": "Perfis em H de ferro ou aço",
+   "unidade": "Kg",
+   "sinonimos": [
+    "perfil aco",
+    "viga aco"
+   ]
+  },
+  {
+   "codigo": "7306.30",
+   "descricao": "Tubos soldados de ferro ou aço",
+   "unidade": "Kg",
+   "sinonimos": [
+    "tubo aco",
+    "tubo ferro"
+   ]
+  },
+  {
+   "codigo": "7308.90",
+   "descricao": "Construções e suas partes, de ferro ou aço",
+   "unidade": "Kg",
+   "sinonimos": [
+    "estrutura metalica",
+    "andaime"
+   ]
+  },
+  {
+   "codigo": "7317.00",
+   "descricao": "Pregos e tachas, de ferro ou aço",
+   "unidade": "Kg",
+   "sinonimos": [
+    "prego"
+   ]
+  },
+  {
+   "codigo": "7318.15",
+   "descricao": "Parafusos, de ferro ou aço",
+   "unidade": "Kg",
+   "sinonimos": [
+    "parafuso"
+   ]
+  },
+  {
+   "codigo": "7321.11",
+   "descricao": "Fogões a gás",
+   "unidade": "U",
+   "sinonimos": [
+    "fogao",
+    "fogao gas"
+   ]
+  },
+  {
+   "codigo": "7323.93",
+   "descricao": "Artigos de uso doméstico, de aço inoxidável",
+   "unidade": "Kg",
+   "sinonimos": [
+    "panela",
+    "panela inox"
+   ]
+  },
+  {
+   "codigo": "7326.90",
+   "descricao": "Outras obras de ferro ou aço",
+   "unidade": "Kg",
+   "sinonimos": [
+    "obra ferro",
+    "obra aco"
+   ]
+  },
+  {
+   "codigo": "7604.21",
+   "descricao": "Perfis ocos de ligas de alumínio",
+   "unidade": "Kg",
+   "sinonimos": [
+    "perfil aluminio",
+    "aluminio"
+   ]
+  },
+  {
+   "codigo": "8201.30",
+   "descricao": "Enxadas, picaretas e ferramentas semelhantes",
+   "unidade": "Kg",
+   "sinonimos": [
+    "enxada",
+    "picareta"
+   ]
+  },
+  {
+   "codigo": "8211.92",
+   "descricao": "Facas de lâmina fixa",
+   "unidade": "U",
+   "sinonimos": [
+    "faca"
+   ]
+  },
+  {
+   "codigo": "8301.10",
+   "descricao": "Cadeados",
+   "unidade": "Kg",
+   "sinonimos": [
+    "cadeado"
+   ]
+  },
+  {
+   "codigo": "8407.34",
+   "descricao": "Motores de explosão, de cilindrada superior a 1000 cm3",
+   "unidade": "U",
+   "sinonimos": [
+    "motor automovel",
+    "motor gasolina"
+   ]
+  },
+  {
+   "codigo": "8413.70",
+   "descricao": "Bombas centrífugas para líquidos",
+   "unidade": "U",
+   "sinonimos": [
+    "bomba agua",
+    "bomba centrifuga",
+    "bomba industrial",
+    "electrobomba"
+   ]
+  },
+  {
+   "codigo": "8414.51",
+   "descricao": "Ventoinhas e ventiladores até 125 W",
+   "unidade": "U",
+   "sinonimos": [
+    "ventoinha",
+    "ventilador"
+   ]
+  },
+  {
+   "codigo": "8415.10",
+   "descricao": "Aparelhos de ar condicionado, de parede ou split",
+   "unidade": "U",
+   "sinonimos": [
+    "ar condicionado",
+    "split"
+   ]
+  },
+  {
+   "codigo": "8418.10",
+   "descricao": "Combinações de frigorífico e congelador",
+   "unidade": "U",
+   "sinonimos": [
+    "frigorifico",
+    "geleira",
+    "combinado"
+   ]
+  },
+  {
+   "codigo": "8418.30",
+   "descricao": "Arcas congeladoras horizontais",
+   "unidade": "U",
+   "sinonimos": [
+    "arca",
+    "arca congeladora",
+    "arca frigorifica"
+   ]
+  },
+  {
+   "codigo": "8421.21",
+   "descricao": "Aparelhos para filtrar ou depurar água",
+   "unidade": "U",
+   "sinonimos": [
+    "filtro agua",
+    "purificador agua"
+   ]
+  },
+  {
+   "codigo": "8421.23",
+   "descricao": "Filtros de óleo para motores",
+   "unidade": "U",
+   "sinonimos": [
+    "filtro oleo"
+   ]
+  },
+  {
+   "codigo": "8429.52",
+   "descricao": "Escavadoras com superestrutura rotativa de 360 graus",
+   "unidade": "U",
+   "sinonimos": [
+    "escavadora",
+    "retroescavadora",
+    "giratoria"
+   ]
+  },
+  {
+   "codigo": "8432.10",
+   "descricao": "Charruas (arados)",
+   "unidade": "U",
+   "sinonimos": [
+    "charrua",
+    "arado"
+   ]
+  },
+  {
+   "codigo": "8433.51",
+   "descricao": "Ceifeiras-debulhadoras",
+   "unidade": "U",
+   "sinonimos": [
+    "ceifeira"
+   ]
+  },
+  {
+   "codigo": "8443.31",
+   "descricao": "Impressoras multifunções",
+   "unidade": "U",
+   "sinonimos": [
+    "impressora",
+    "impressora multifuncoes"
+   ]
+  },
+  {
+   "codigo": "8450.11",
+   "descricao": "Máquinas de lavar roupa automáticas até 10 kg",
+   "unidade": "U",
+   "sinonimos": [
+    "maquina lavar",
+    "maquina lavar roupa"
+   ]
+  },
+  {
+   "codigo": "8452.10",
+   "descricao": "Máquinas de costura domésticas",
+   "unidade": "U",
+   "sinonimos": [
+    "maquina costura"
+   ]
+  },
+  {
+   "codigo": "8471.30",
+   "descricao": "Máquinas portáteis para processamento de dados, até 10 kg",
+   "unidade": "U",
+   "sinonimos": [
+    "computador portatil",
+    "laptop",
+    "portatil",
+    "notebook",
+    "tablet"
+   ]
+  },
+  {
+   "codigo": "8471.41",
+   "descricao": "Outras máquinas automáticas para processamento de dados",
+   "unidade": "U",
+   "sinonimos": [
+    "computador",
+    "desktop",
+    "computador mesa"
+   ]
+  },
+  {
+   "codigo": "8471.49",
+   "descricao": "Outras máquinas de processamento de dados, em forma de sistemas",
+   "unidade": "U",
+   "sinonimos": [
+    "servidor"
+   ]
+  },
+  {
+   "codigo": "8471.60",
+   "descricao": "Unidades de entrada ou de saída",
+   "unidade": "U",
+   "sinonimos": [
+    "teclado",
+    "rato computador"
+   ]
+  },
+  {
+   "codigo": "8471.70",
+   "descricao": "Unidades de memória",
+   "unidade": "U",
+   "sinonimos": [
+    "disco rigido",
+    "disco externo",
+    "ssd"
+   ]
+  },
+  {
+   "codigo": "8474.31",
+   "descricao": "Betoneiras",
+   "unidade": "U",
+   "sinonimos": [
+    "betoneira"
+   ]
+  },
+  {
+   "codigo": "8479.89",
+   "descricao": "Máquinas e aparelhos mecânicos com função própria",
+   "unidade": "U",
+   "sinonimos": [
+    "maquina industrial"
+   ]
+  },
+  {
+   "codigo": "8481.80",
+   "descricao": "Torneiras e válvulas",
+   "unidade": "Kg",
+   "sinonimos": [
+    "torneira",
+    "valvula"
+   ]
+  },
+  {
+   "codigo": "8501.40",
+   "descricao": "Motores de corrente alternada, monofásicos",
+   "unidade": "U",
+   "sinonimos": [
+    "motor electrico"
+   ]
+  },
+  {
+   "codigo": "8541.43",
+   "descricao": "Células fotovoltaicas montadas em módulos ou painéis",
+   "unidade": "U",
+   "sinonimos": [
+    "painel solar",
+    "placa solar",
+    "modulo fotovoltaico"
+   ]
+  },
+  {
+   "codigo": "8502.11",
+   "descricao": "Grupos electrogéneos diesel até 75 kVA",
+   "unidade": "U",
+   "sinonimos": [
+    "gerador",
+    "gerador diesel",
+    "grupo electrogeneo"
+   ]
+  },
+  {
+   "codigo": "8502.13",
+   "descricao": "Grupos electrogéneos diesel superiores a 375 kVA",
+   "unidade": "U",
+   "sinonimos": [
+    "gerador industrial"
+   ]
+  },
+  {
+   "codigo": "8504.40",
+   "descricao": "Conversores estáticos (inversores, carregadores, UPS)",
+   "unidade": "U",
+   "sinonimos": [
+    "inversor",
+    "carregador",
+    "ups"
+   ]
+  },
+  {
+   "codigo": "8507.10",
+   "descricao": "Acumuladores de chumbo para arranque de motores",
+   "unidade": "U",
+   "sinonimos": [
+    "bateria carro",
+    "bateria automovel"
+   ]
+  },
+  {
+   "codigo": "8507.60",
+   "descricao": "Acumuladores de iões de lítio",
+   "unidade": "U",
+   "sinonimos": [
+    "bateria litio"
+   ]
+  },
+  {
+   "codigo": "8509.40",
+   "descricao": "Trituradores e misturadores de alimentos",
+   "unidade": "U",
+   "sinonimos": [
+    "liquidificador",
+    "batedeira"
+   ]
+  },
+  {
+   "codigo": "8516.50",
+   "descricao": "Fornos de microondas",
+   "unidade": "U",
+   "sinonimos": [
+    "microondas"
+   ]
+  },
+  {
+   "codigo": "8516.40",
+   "descricao": "Ferros eléctricos de passar",
+   "unidade": "U",
+   "sinonimos": [
+    "ferro engomar"
+   ]
+  },
+  {
+   "codigo": "8517.13",
+   "descricao": "Telefones inteligentes (smartphones)",
+   "unidade": "U",
+   "sinonimos": [
+    "telemovel",
+    "smartphone",
+    "telefone",
+    "iphone",
+    "samsung galaxy"
+   ]
+  },
+  {
+   "codigo": "8517.62",
+   "descricao": "Aparelhos para recepção, conversão e transmissão de dados",
+   "unidade": "U",
+   "sinonimos": [
+    "router",
+    "modem",
+    "switch rede",
+    "roteador"
+   ]
+  },
+  {
+   "codigo": "8518.22",
+   "descricao": "Altifalantes múltiplos na mesma caixa",
+   "unidade": "U",
+   "sinonimos": [
+    "coluna som",
+    "altifalante"
+   ]
+  },
+  {
+   "codigo": "8518.30",
+   "descricao": "Auscultadores e auriculares",
+   "unidade": "U",
+   "sinonimos": [
+    "auscultador",
+    "auricular",
+    "fone ouvido"
+   ]
+  },
+  {
+   "codigo": "8525.89",
+   "descricao": "Câmaras de televisão, digitais e de vídeo",
+   "unidade": "U",
+   "sinonimos": [
+    "camara vigilancia",
+    "camara video",
+    "cctv"
+   ]
+  },
+  {
+   "codigo": "8526.92",
+   "descricao": "Aparelhos de radiotelecomando",
+   "unidade": "U",
+   "sinonimos": [
+    "radiotelecomando"
+   ]
+  },
+  {
+   "codigo": "8528.52",
+   "descricao": "Monitores para ligação a computador",
+   "unidade": "U",
+   "sinonimos": [
+    "monitor"
+   ]
+  },
+  {
+   "codigo": "8528.72",
+   "descricao": "Aparelhos receptores de televisão, a cores",
+   "unidade": "U",
+   "sinonimos": [
+    "televisor",
+    "televisao",
+    "tv",
+    "smart tv"
+   ]
+  },
+  {
+   "codigo": "8536.50",
+   "descricao": "Interruptores e comutadores",
+   "unidade": "Kg",
+   "sinonimos": [
+    "interruptor"
+   ]
+  },
+  {
+   "codigo": "8539.52",
+   "descricao": "Lâmpadas de diodos emissores de luz (LED)",
+   "unidade": "U",
+   "sinonimos": [
+    "lampada",
+    "lampada led"
+   ]
+  },
+  {
+   "codigo": "8544.49",
+   "descricao": "Condutores eléctricos até 1000 V",
+   "unidade": "Kg",
+   "sinonimos": [
+    "cabo electrico",
+    "fio electrico",
+    "cabo eletrico"
+   ]
+  },
+  {
+   "codigo": "8701.93",
+   "descricao": "Tractores, de 37 kW a 75 kW",
+   "unidade": "U",
+   "sinonimos": [
+    "tractor",
+    "tractor agricola",
+    "trator"
+   ]
+  },
+  {
+   "codigo": "8702.10",
+   "descricao": "Veículos para dez pessoas ou mais, com motor diesel",
+   "unidade": "U",
+   "sinonimos": [
+    "autocarro",
+    "mini autocarro",
+    "hiace"
+   ]
+  },
+  {
+   "codigo": "8703.22",
+   "descricao": "Automóveis a gasolina, de 1000 cm3 a 1500 cm3",
+   "unidade": "U",
+   "sinonimos": [
+    "carro",
+    "automovel",
+    "viatura",
+    "viatura ligeira"
+   ]
+  },
+  {
+   "codigo": "8703.23",
+   "descricao": "Automóveis a gasolina, de 1500 cm3 a 3000 cm3",
+   "unidade": "U",
+   "sinonimos": [
+    "suv",
+    "jipe",
+    "viatura gasolina"
+   ]
+  },
+  {
+   "codigo": "8703.24.49",
+   "descricao": "Automóveis a gasolina acima de 3000 cm3, novos",
+   "unidade": "U",
+   "sinonimos": [
+    "land cruiser",
+    "viatura luxo"
+   ]
+  },
+  {
+   "codigo": "8703.24.59",
+   "descricao": "Automóveis a gasolina acima de 3000 cm3, usados",
+   "unidade": "U",
+   "sinonimos": [
+    "viatura luxo usada"
+   ]
+  },
+  {
+   "codigo": "8703.80",
+   "descricao": "Automóveis unicamente eléctricos",
+   "unidade": "U",
+   "sinonimos": [
+    "carro electrico",
+    "veiculo electrico"
+   ]
+  },
+  {
+   "codigo": "8704.21.10",
+   "descricao": "Pick-ups e furgões a diesel até 5 t e 5000 cm3, novos",
+   "unidade": "U",
+   "sinonimos": [
+    "pickup",
+    "carrinha",
+    "hilux"
+   ]
+  },
+  {
+   "codigo": "8704.21.15",
+   "descricao": "Pick-ups e furgões a diesel até 5 t e 5000 cm3, usados",
+   "unidade": "U",
+   "sinonimos": [
+    "pickup usada",
+    "carrinha usada"
+   ]
+  },
+  {
+   "codigo": "8704.22",
+   "descricao": "Camiões a diesel de 5 t a 20 t",
+   "unidade": "U",
+   "sinonimos": [
+    "camiao"
+   ]
+  },
+  {
+   "codigo": "8708.30",
+   "descricao": "Travões e servo-freios; suas partes",
+   "unidade": "Kg",
+   "sinonimos": [
+    "travao",
+    "pastilha travao"
+   ]
+  },
+  {
+   "codigo": "8708.80",
+   "descricao": "Sistemas de suspensão e suas partes",
+   "unidade": "Kg",
+   "sinonimos": [
+    "amortecedor"
+   ]
+  },
+  {
+   "codigo": "8708.99",
+   "descricao": "Outras partes e acessórios de veículos automóveis",
+   "unidade": "Kg",
+   "sinonimos": [
+    "peca automovel",
+    "peca carro",
+    "acessorio automovel",
+    "peca viatura"
+   ]
+  },
+  {
+   "codigo": "8711.20",
+   "descricao": "Motociclos de 50 cm3 a 250 cm3",
+   "unidade": "U",
+   "sinonimos": [
+    "motorizada",
+    "mota",
+    "motociclo"
+   ]
+  },
+  {
+   "codigo": "8712.00",
+   "descricao": "Bicicletas sem motor",
+   "unidade": "U",
+   "sinonimos": [
+    "bicicleta"
+   ]
+  },
+  {
+   "codigo": "8714.10",
+   "descricao": "Partes de motociclos",
+   "unidade": "Kg",
+   "sinonimos": [
+    "peca mota"
+   ]
+  },
+  {
+   "codigo": "8716.39",
+   "descricao": "Reboques e semi-reboques para mercadorias",
+   "unidade": "U",
+   "sinonimos": [
+    "reboque",
+    "semi reboque"
+   ]
+  },
+  {
+   "codigo": "8806.22",
+   "descricao": "Drones, de 250 g a 7 kg",
+   "unidade": "U",
+   "sinonimos": [
+    "drone"
+   ]
+  },
+  {
+   "codigo": "9018.12",
+   "descricao": "Aparelhos de ecografia",
+   "unidade": "U",
+   "sinonimos": [
+    "ecografo"
+   ]
+  },
+  {
+   "codigo": "9018.90",
+   "descricao": "Outros instrumentos e aparelhos para medicina",
+   "unidade": "U",
+   "sinonimos": [
+    "equipamento medico",
+    "equipamento hospitalar",
+    "instrumento cirurgico"
+   ]
+  },
+  {
+   "codigo": "9018.31",
+   "descricao": "Seringas",
+   "unidade": "U",
+   "sinonimos": [
+    "seringa"
+   ]
+  },
+  {
+   "codigo": "9027.89",
+   "descricao": "Instrumentos para análises físicas ou químicas",
+   "unidade": "U",
+   "sinonimos": [
+    "equipamento laboratorio"
+   ]
+  },
+  {
+   "codigo": "9102.11",
+   "descricao": "Relógios de pulso",
+   "unidade": "U",
+   "sinonimos": [
+    "relogio"
+   ]
+  },
+  {
+   "codigo": "9303.20.00",
+   "descricao": "Espingardas de caça com cano liso",
+   "unidade": "U",
+   "sinonimos": [
+    "arma",
+    "espingarda"
+   ]
+  },
+  {
+   "codigo": "9401.61",
+   "descricao": "Assentos estofados com armação de madeira",
+   "unidade": "U",
+   "sinonimos": [
+    "sofa"
+   ]
+  },
+  {
+   "codigo": "9402.90",
+   "descricao": "Mobiliário para medicina",
+   "unidade": "U",
+   "sinonimos": [
+    "cama hospitalar",
+    "marquesa"
+   ]
+  },
+  {
+   "codigo": "9403.30",
+   "descricao": "Móveis de madeira para escritório",
+   "unidade": "U",
+   "sinonimos": [
+    "secretaria",
+    "mobiliario escritorio"
+   ]
+  },
+  {
+   "codigo": "9403.50",
+   "descricao": "Móveis de madeira para quartos de dormir",
+   "unidade": "U",
+   "sinonimos": [
+    "cama",
+    "roupeiro"
+   ]
+  },
+  {
+   "codigo": "9403.70",
+   "descricao": "Móveis de plástico",
+   "unidade": "U",
+   "sinonimos": [
+    "cadeira plastica",
+    "mesa plastica"
+   ]
+  },
+  {
+   "codigo": "9404.21",
+   "descricao": "Colchões de borracha ou plástico alveolares",
+   "unidade": "U",
+   "sinonimos": [
+    "colchao"
+   ]
+  },
+  {
+   "codigo": "9405.42",
+   "descricao": "Aparelhos de iluminação LED",
+   "unidade": "U",
+   "sinonimos": [
+    "holofote",
+    "projector led"
+   ]
+  },
+  {
+   "codigo": "9503.00",
+   "descricao": "Brinquedos",
+   "unidade": "U",
+   "sinonimos": [
+    "brinquedo"
+   ]
+  },
+  {
+   "codigo": "9504.50",
+   "descricao": "Consolas de videojogos",
+   "unidade": "U",
+   "sinonimos": [
+    "consola",
+    "playstation"
+   ]
+  },
+  {
+   "codigo": "9506.62",
+   "descricao": "Bolas insufláveis",
+   "unidade": "U",
+   "sinonimos": [
+    "bola futebol",
+    "bola"
+   ]
+  },
+  {
+   "codigo": "9608.10",
+   "descricao": "Canetas esferográficas",
+   "unidade": "U",
+   "sinonimos": [
+    "caneta",
+    "esferografica"
+   ]
+  },
+  {
+   "codigo": "9619.00",
+   "descricao": "Fraldas e pensos higiénicos",
+   "unidade": "Kg",
+   "sinonimos": [
+    "fralda",
+    "penso higienico"
+   ]
+  }
+ ],
+ "sinonimosPauta": {
+  "1006.30.00": "arroz,arroz agulha,arroz branco,saco arroz",
+  "1005.90.00": "milho",
+  "1101.00.19": "farinha trigo",
+  "1102.20.90": "fuba,fuba milho,farinha milho",
+  "0207.14.10": "frango desossado",
+  "0207.14.60": "coxa frango,frango,frango congelado,perna frango",
+  "0303.55.00": "carapau,peixe carapau,peixe congelado",
+  "0402.21.10": "leite po,leite em po",
+  "1507.90.90": "oleo soja,oleo alimentar,oleo vegetal",
+  "1701.99.10": "acucar,acucar branco,acucar refinado",
+  "0713.33.00": "feijao",
+  "0901.21.00": "cafe torrado,cafe",
+  "0902.30.00": "cha,cha preto",
+  "1509.20.00": "azeite,azeite oliveira",
+  "1604.13.00": "sardinha,sardinha lata,conserva sardinha",
+  "1604.14.00": "atum,atum lata",
+  "1704.90.10": "rebucado",
+  "0703.10.00": "cebola",
+  "0701.90.00": "batata",
+  "0407.21.00": "ovo"
+ }
+}
