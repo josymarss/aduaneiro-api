@@ -92,7 +92,8 @@ export function extrairPorRegras(mensagem: string): Extraccao {
     const mv = s.match(new RegExp(String.raw`(?:\b(?:a|por|no valor(?: total)? de|valor(?: total)?(?: de)?|preco(?: de)?|custam?|total(?: de)?|de)\s*:?\s*)?(?:(${MOEDA})\s*(${N})|(${N})\s*(${MOEDA})(?![a-z]))\s*(cada(?: um[a]?)?|por unidade|a unidade|\/\s*un\w*|por saco|por caixa|por kg|por tonelada)?`));
     if (mv) {
       valor = lerNumero(mv[2] ?? mv[3]);
-      unitario = !!mv[5];
+      // «10 portáteis a 800 USD» é o preço de cada um, salvo se a frase disser «total».
+      unitario = !!mv[5] || (/^a\s/.test(mv[0]) && !/\btotal\b/.test(s));
       total = /\btotal\b/.test(mv[0]);
       e.moeda ??= lerMoeda(mv[1] ?? mv[4]);
       s = s.replace(mv[0], " ").trim();
@@ -130,5 +131,8 @@ export function extrairPorRegras(mensagem: string): Extraccao {
     }
     else if (!e.itens.length) e.itens.push({ descricao: "", quantidade: 1, unidade: "U", valor: valorSolto, pesoLiquido: null, codigo: null });
   }
+  // A leitura faz-se sem acentos; o nome da mercadoria volta a ficar como foi escrito.
+  const original = new Map([...mensagem.normalize("NFC").toLowerCase().matchAll(/\p{L}+/gu)].map(([x]) => [x.normalize("NFD").replace(/[\u0300-\u036f]/g, ""), x]));
+  for (const i of e.itens) i.descricao = i.descricao.replace(/[a-z]+/g, (x) => original.get(x) ?? x);
   return e;
 }

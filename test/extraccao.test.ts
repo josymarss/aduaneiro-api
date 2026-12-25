@@ -17,8 +17,13 @@ test("preço unitário multiplica pela quantidade", () => {
 
 test("factura: preço depois da vírgula pertence à mercadoria da mesma linha", () => {
   const e = extrairPorRegras("20 geradores a 2.250 USD cada\n100 pneus de camião, 18.000 USD\nFOB China frete 3.200 USD");
-  assert.deepEqual(e.itens.map((i) => [i.descricao, i.valor]), [["geradores", 45000], ["pneus de camiao", 18000]]);
+  assert.deepEqual(e.itens.map((i) => [i.descricao, i.valor]), [["geradores", 45000], ["pneus de camião", 18000]]);
   assert.equal(e.frete, 3200);
   const t = extrairPorRegras("10 laptops 5.000 USD, 4 impressoras, total 7.000 USD");
   assert.deepEqual(t.itens.map((i) => i.valor), [5000, 2000]);
+});
+test("preço com «a» é por unidade e o nome mantém os acentos", () => {
+  const e = extrairPorRegras("10 portáteis a 800 USD, 20 telemóveis a 300 USD e 500 sacos de 25 kg de arroz a 18 USD, da China, FOB, para Luanda");
+  assert.deepEqual(e.itens.map((i) => [i.descricao, i.valor]), [["portáteis", 8000], ["telemóveis", 6000], ["arroz", 9000]]);
+  assert.deepEqual(extrairPorRegras("10 portáteis a 8.000 USD no total").itens.map((i) => i.valor), [8000]);
 });
