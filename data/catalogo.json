@@ -1,6 +1,14 @@
 {
  "itens": [
   {
+   "codigo": "8713.90",
+   "descricao": "Outras cadeiras de rodas",
+   "unidade": "U",
+   "sinonimos": [
+    "cadeira rodas"
+   ]
+  },
+  {
    "codigo": "1806.32",
    "descricao": "Chocolate em tabletes, barras ou paus, não recheado",
    "unidade": "Kg",
@@ -498,7 +506,8 @@
    "unidade": "m3",
    "sinonimos": [
     "madeira serrada",
-    "madeira pinho"
+    "madeira pinho",
+    "madeira"
    ]
   },
   {
@@ -573,7 +582,9 @@
    "sinonimos": [
     "calca homem",
     "calca jeans",
-    "jeans"
+    "jeans",
+    "calca",
+    "calca algodao"
    ]
   },
   {
@@ -608,7 +619,8 @@
    "unidade": "par",
    "sinonimos": [
     "sapato couro",
-    "calcado couro"
+    "calcado couro",
+    "sapato"
    ]
   },
   {
@@ -627,7 +639,9 @@
    "unidade": "par",
    "sinonimos": [
     "chinelo",
-    "calcado plastico"
+    "calcado plastico",
+    "sapato plastico",
+    "sapato borracha"
    ]
   },
   {
@@ -1060,7 +1074,9 @@
    "unidade": "U",
    "sinonimos": [
     "bateria carro",
-    "bateria automovel"
+    "bateria automovel",
+    "bateria",
+    "bateria camiao"
    ]
   },
   {
@@ -1521,6 +1537,96 @@
    "sinonimos": [
     "fralda",
     "penso higienico"
+   ]
+  },
+  {
+   "codigo": "2203.00",
+   "descricao": "Cervejas de malte",
+   "unidade": "L",
+   "sinonimos": [
+    "cerveja"
+   ]
+  },
+  {
+   "codigo": "2208.30",
+   "descricao": "Uísques",
+   "unidade": "L",
+   "sinonimos": [
+    "whisky",
+    "uisque",
+    "whiskey"
+   ]
+  },
+  {
+   "codigo": "9403.60",
+   "descricao": "Outros móveis de madeira",
+   "unidade": "U",
+   "sinonimos": [
+    "movel",
+    "movel madeira",
+    "mobilia",
+    "mobiliario"
+   ]
+  },
+  {
+   "codigo": "9403.20",
+   "descricao": "Outros móveis de metal",
+   "unidade": "U",
+   "sinonimos": [
+    "movel metal",
+    "movel ferro"
+   ]
+  },
+  {
+   "codigo": "9401.71",
+   "descricao": "Assentos estofados com armação de metal",
+   "unidade": "U",
+   "sinonimos": [
+    "cadeira",
+    "cadeira escritorio"
+   ]
+  },
+  {
+   "codigo": "9401.69",
+   "descricao": "Outros assentos com armação de madeira",
+   "unidade": "U",
+   "sinonimos": [
+    "cadeira madeira"
+   ]
+  },
+  {
+   "codigo": "3923.21",
+   "descricao": "Sacos de polímeros de etileno",
+   "unidade": "Kg",
+   "sinonimos": [
+    "saco plastico"
+   ]
+  },
+  {
+   "codigo": "7610.10",
+   "descricao": "Portas e janelas de alumínio",
+   "unidade": "Kg",
+   "sinonimos": [
+    "porta aluminio",
+    "janela aluminio",
+    "caixilho aluminio"
+   ]
+  },
+  {
+   "codigo": "7005.29",
+   "descricao": "Vidro flotado, em chapas",
+   "unidade": "m2",
+   "sinonimos": [
+    "vidro",
+    "vidro chapa"
+   ]
+  },
+  {
+   "codigo": "8424.10",
+   "descricao": "Extintores",
+   "unidade": "U",
+   "sinonimos": [
+    "extintor"
    ]
   }
  ],

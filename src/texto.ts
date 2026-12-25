@@ -9,7 +9,9 @@ const vazias = new Set(
 export function singular(p: string) {
   if (p.length < 4) return p;
   if (/oes$|aes$|aos$/.test(p)) return p.slice(0, -3) + "ao";
+  // «-eis» tanto vem de «-el» (móveis) como de «-il» (portáteis): sem acentos não se distinguem, por isso ficam iguais.
   if (/[aeou]is$/.test(p)) return p.slice(0, -2) + "l";
+  if (/[^aeou]il$/.test(p)) return p.slice(0, -2) + "el";
   if (/(r|z)es$/.test(p)) return p.slice(0, -2);
   if (/ns$/.test(p)) return p.slice(0, -2) + "m";
   if (/s$/.test(p) && !/(ss|[^e]us|is)$/.test(p)) return p.slice(0, -1);

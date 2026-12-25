@@ -41,7 +41,7 @@ test("a soma das linhas bate com os totais", () => {
   assert.ok(Math.abs(s.linhas.reduce((x, l) => x + l.total, 0) - s.totais.aPagar) < 0.01);
 });
 test("pesquisa por palavras do dia-a-dia", () => {
-  for (const [q, c] of [["arroz", "1006.30.00"], ["laptops", "8471.30.00"], ["geradores", "8502.11"], ["pneus de camião", "4011.20"], ["peças de automóvel", "8708.99"], ["telemóveis", "8517.13"], ["cabos eléctricos", "8544.49"]]) assert.ok(pesquisar(q, 1)[0]?.codigo.startsWith(c), q);
+  for (const [q, c] of [["arroz", "1006.30.00"], ["laptops", "8471.30.00"], ["geradores", "8502.11"], ["pneus de camião", "4011.20"], ["peças de automóvel", "8708.99"], ["telemóveis", "8517.13"], ["cabos eléctricos", "8544.49"], ["portáteis", "8471.30.00"], ["computadores portáteis", "8471.30.00"], ["cerveja", "2203.00"], ["whisky", "2208.30"], ["sapatos", "6403"], ["calças", "6203"], ["móveis", "9403"], ["cadeiras", "9401"], ["cadeiras de rodas", "8713"], ["baterias", "8507"], ["sacos de plástico", "3923.2"], ["portas de alumínio", "7610.10"], ["extintores", "8424.10"]]) assert.ok(pesquisar(q, 1)[0]?.codigo.startsWith(c), q);
 });
 
 test("Pauta completa: capítulos 18 a 97 com taxa, e o código de 6 dígitos passa para a única linha nacional", () => {
