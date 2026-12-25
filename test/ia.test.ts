@@ -9,10 +9,10 @@ const app = criarApp();
 type Json = Record<string, any>;
 const conta = async (email: string) => { const r = await app.inject({ method: "POST", url: "/v1/auth/registar", payload: { nome: "Teste", email, senha: "senha-de-teste-9" } }); assert.equal(r.statusCode, 201, r.body); return String(r.headers["set-cookie"]).split(";")[0]; };
 const pedir = async (cookie: string, method: "GET" | "POST" | "DELETE", url: string, payload?: object) => { const r = await app.inject({ method, url, headers: { cookie }, payload }); return { s: r.statusCode, j: r.json() as Json }; };
-const juntar = async (cookie: string, nome: string, dados: Buffer) => {
+const juntar = async (cookie: string, nome: string, dados: Buffer, url = "/v1/assistente/anexo") => {
   const f = new FormData(); f.set("ficheiro", new Blob([new Uint8Array(dados)]), nome);
   const q = new Request("http://x", { method: "POST", body: f });
-  const r = await app.inject({ method: "POST", url: "/v1/assistente/anexo", headers: { cookie, "content-type": q.headers.get("content-type")! }, payload: Buffer.from(await q.arrayBuffer()) });
+  const r = await app.inject({ method: "POST", url, headers: { cookie, "content-type": q.headers.get("content-type")! }, payload: Buffer.from(await q.arrayBuffer()) });
   return { s: r.statusCode, j: r.json() as Json };
 };
 const vazio = { regime: null, via: null, incoterm: "CIF", moeda: "USD", cambio: 920, frete: null, seguro: null, origem: "CN", estancia: "AOLAD" };
@@ -119,4 +119,31 @@ test("plano despachante: o preço cobre os custos com 10 clientes e deixa 15 mil
   const c = await conta("plano@exemplo.test");
   await correr("INSERT INTO planos_org (org_id, plano, desde) SELECT org_id, 'despachante', '2026-12-25' FROM utilizadores WHERE email = ?", "plano@exemplo.test");
   assert.equal((await pedir(c, "GET", "/v1/plano")).j.limite, 200);
+});
+test("subscrição: comprovativo, confirmação pela equipa e plano activo por um mês", async () => {
+  const c = await conta("paga@exemplo.test"), outra = await conta("curiosa@exemplo.test"), equipa = await conta("equipa@exemplo.test");
+  const pdf = Buffer.from("%PDF-1.4 comprovativo"), url = "/v1/subscricao?plano=despachante";
+  assert.equal((await juntar(c, "c.pdf", pdf, url)).s, 503, "sem dados de pagamento não aceita");
+  Object.assign(process.env, { PAGAMENTO_EXPRESS: "900 000 000", PAGAMENTO_TITULAR: "Titular de teste" });
+  try {
+    assert.equal((await juntar(c, "c.html", Buffer.from("<script>"), url)).s, 415);
+    assert.equal((await juntar(c, "c.pdf", pdf, "/v1/subscricao?plano=iniciante")).s, 400);
+    const envios = await Promise.all([juntar(c, "c.pdf", pdf, url), juntar(c, "c.pdf", pdf, url)]);
+    assert.deepEqual(envios.map((e) => e.s).sort(), [201, 409], "um só pedido de cada vez");
+    const pagamento = envios.find((e) => e.s === 201)!.j.id;
+    assert.equal((await pedir(c, "GET", "/v1/plano")).j.plano, "iniciante", "enviar não activa nada");
+    assert.equal((await pedir(c, "GET", "/v1/equipa/pagamentos")).s, 404);
+    assert.equal((await pedir(c, "POST", `/v1/equipa/pagamentos/${pagamento}`, { aceitar: true })).s, 404, "o cliente não confirma o próprio pagamento");
+    assert.equal((await pedir(outra, "GET", `/v1/pagamentos/${pagamento}/comprovativo`)).s, 404);
+    await correr("INSERT INTO equipa (utilizador_id, desde) SELECT id, '2026-12-25' FROM utilizadores WHERE email = ?", "equipa@exemplo.test");
+    assert.equal((await app.inject({ url: `/v1/pagamentos/${pagamento}/comprovativo`, headers: { cookie: equipa } })).body, pdf.toString());
+    assert.equal((await pedir(equipa, "POST", `/v1/equipa/pagamentos/${pagamento}`, { aceitar: false })).s, 422, "recusar exige motivo");
+    const decisoes = await Promise.all([1, 2].map(() => pedir(equipa, "POST", `/v1/equipa/pagamentos/${pagamento}`, { aceitar: true })));
+    assert.deepEqual(decisoes.map((d) => d.s).sort(), [200, 409], "não soma dois meses");
+    const { j } = await pedir(c, "GET", "/v1/subscricao");
+    assert.equal(j.plano, "despachante"); const dias = (new Date(j.ate).getTime() - Date.now()) / 864e5; assert.ok(dias > 27 && dias < 32, String(dias));
+    assert.ok((await pedir(c, "GET", "/v1/notificacoes")).j.alertas.some((a: Json) => a.titulo === "Pagamento confirmado"));
+    await correr("UPDATE planos_org SET ate = '2026-01-01T00:00:00.000Z' WHERE org_id = (SELECT org_id FROM utilizadores WHERE email = ?)", "paga@exemplo.test");
+    assert.equal((await pedir(c, "GET", "/v1/plano")).j.plano, "iniciante", "ao fim do mês volta ao plano gratuito");
+  } finally { delete process.env.PAGAMENTO_EXPRESS; delete process.env.PAGAMENTO_TITULAR; }
 });

@@ -15,10 +15,11 @@ import { construir, tiposDocumento, type Documento, type Partes, type TipoDocume
 import { gerarPdf } from "./documentos/pdf.ts";
 import { alertasProformas, comandoCriar, documentoProforma, editarProforma, estadosProforma, listarProformas, mudarEstado, obterProforma, obterPublica, podePassar, resumoProformas, sugerir, tiposLinha } from "./proformas.ts";
 import { cobertura, formatarCodigo, pesquisar, resolverCodigo, todos, type Artigo } from "./pauta.ts";
-import { ePlano, planos, type Plano } from "./planos.ts";
+import { planos } from "./planos.ts";
 import { alertas, atualizar, canais, criar, estados, eventosDe, evento, listar, obter, ordenarAlertas, painel, taxasDaOrg } from "./processos.ts";
 import { codigosEstancia, codigosIncoterm, codigosRegime, codigosVia, estancias, incoterms, moedas, paises, regimes, restricoes, taxaIva, vias } from "./regras.ts";
 import { abrirSessao, cifrarSenha, conferirSenha, fecharSessao, limitar, utilizadorAtual, type Utilizador } from "./seguranca.ts";
+import { alertasSubscricao, decidir, destinoPagamento, ficheiroDe, pagamentosDe, paraEquipa, pedir, planoActivo, planosPagos } from "./subscricoes.ts";
 import { confirmarCodigo, enviarCodigo, normalizarTelefone, telefoneDe, telefoneDisponivel } from "./telefone.ts";
 
 class ErroHttp extends Error {
@@ -48,7 +49,7 @@ const extraccao = z.object({
 });
 const cliente = z.object({ nome: texto(160, 2), nif: texto(20).default(""), email: z.union([z.literal(""), z.email()]).default(""), telefone: texto(30).default(""), endereco: texto(200).default("") });
 
-const publico = (u: Utilizador) => ({ id: u.id, nome: u.nome, email: u.email, demo: !!u.demo, visita: !!u.visita, licoes: JSON.parse(u.licoes) as string[], organizacao: { nome: u.org_nome, nif: u.nif, endereco: u.endereco, cedula: u.cedula } });
+const publico = (u: Utilizador) => ({ id: u.id, nome: u.nome, email: u.email, demo: !!u.demo, equipa: !!u.equipa, visita: !!u.visita, licoes: JSON.parse(u.licoes) as string[], organizacao: { nome: u.org_nome, nif: u.nif, endereco: u.endereco, cedula: u.cedula } });
 const detalhe = (a: Artigo, taxas: Awaited<ReturnType<typeof taxasDaOrg>>) => {
   const t = taxas[a.codigo];
   return { ...a, direitos: t?.direitos ?? a.direitos, fonteDireitos: t?.direitos != null ? "utilizador" : a.fonteDireitos, iec: t?.iec ?? a.iec, iva: taxaIva(a, false), restricoes: restricoes(a) };
@@ -125,17 +126,16 @@ export function criarApp(registo = false) {
   });
 
   // --- Plano e telefone ------------------------------------------------------
-  const planoDe = async (u: Utilizador): Promise<Plano> => { const l = await um<{ plano: string }>("SELECT plano FROM planos_org WHERE org_id = ?", u.org_id); return l && ePlano(l.plano) ? l.plano : "iniciante"; };
   /** A demonstração é pública e sem conta: nunca gasta IA. Com o Twilio activo, a IA pede o telefone validado. */
   const contextoIa = async (u: Utilizador): Promise<ContextoIa> => ({
-    org: u.org_id, limite: planos[await planoDe(u)].analises,
+    org: u.org_id, limite: planos[(await planoActivo(u.org_id)).plano].analises,
     bloqueio: u.demo ? { texto: "A leitura com IA está disponível depois de criar conta.", avisar: false }
       : telefoneDisponivel() && !(await telefoneDe(u.id))?.verificado_em ? { texto: "Para usar a IA, valide o telefone em «Conta e empresa». Respondi com o motor de regras.", avisar: true } : null,
   });
   app.get("/v1/plano", async (p) => {
     const u = await exigir(p);
-    const [plano, t, c] = await Promise.all([planoDe(u), telefoneDe(u.id), consumo(u.org_id)]);
-    return { plano, nome: planos[plano].nome, preco: planos[plano].preco, limite: planos[plano].analises, ...c, telefone: { disponivel: telefoneDisponivel() && !u.demo, numero: t?.numero ?? null, verificado: !!t?.verificado_em } };
+    const [{ plano, ate }, t, c] = await Promise.all([planoActivo(u.org_id), telefoneDe(u.id), consumo(u.org_id)]);
+    return { plano, ate, nome: planos[plano].nome, preco: planos[plano].preco, limite: planos[plano].analises, ...c, telefone: { disponivel: telefoneDisponivel() && !u.demo, numero: t?.numero ?? null, verificado: !!t?.verificado_em } };
   });
   app.delete("/v1/ia/memoria", async (p) => { await esquecer((await exigir(p)).org_id); return { ok: true }; });
   const comTelefone = async (p: FastifyRequest) => {
@@ -161,6 +161,45 @@ export function criarApp(registo = false) {
     if (r === "usado") throw new ErroHttp(409, "Este número já está associado a outra conta.");
     if (r === "falhou") throw new ErroHttp(502, "Não foi possível confirmar o código. Tente mais tarde.");
     if (r === "errado") throw new ErroHttp(422, "Código errado ou caducado.");
+    return { ok: true };
+  });
+
+  // --- Subscrição ------------------------------------------------------------
+  app.get("/v1/subscricao", async (p) => {
+    const u = await exigir(p);
+    const [activo, pagamentos] = await Promise.all([planoActivo(u.org_id), pagamentosDe(u.org_id)]);
+    return { ...activo, destino: destinoPagamento(), planos: Object.entries(planos).map(([chave, x]) => ({ chave, ...x })), pagamentos };
+  });
+  const tipoFicheiro = (d: Buffer) => { const h = d.subarray(0, 4).toString("hex"); return h === "25504446" ? "application/pdf" : h === "89504e47" ? "image/png" : h.startsWith("ffd8ff") ? "image/jpeg" : null; };
+  app.post("/v1/subscricao", async (p, r) => {
+    const u = await exigir(p);
+    if (u.demo) throw new ErroHttp(403, "Crie uma conta para subscrever um plano.");
+    if (!destinoPagamento()) throw new ErroHttp(503, "Os pagamentos ainda não estão abertos.");
+    travar(`pagamento:${u.org_id}`, 10, 3600);
+    const { plano } = z.object({ plano: z.enum(planosPagos) }).parse(p.query);
+    const f = await p.file();
+    if (!f) throw new ErroHttp(400, "Junte o comprovativo.");
+    const dados = await f.toBuffer();
+    const tipo = tipoFicheiro(dados);
+    if (!tipo) throw new ErroHttp(415, "Envie o comprovativo em PDF, JPG ou PNG.");
+    if (dados.length > 3 * 1024 * 1024) throw new ErroHttp(413, "O comprovativo excede 3 MB.");
+    const novo = await pedir(u.org_id, u.id, plano, { nome: f.filename, tipo, dados });
+    if (!novo) throw new ErroHttp(409, "Já tem um comprovativo à espera de confirmação.");
+    return r.code(201).send({ id: novo });
+  });
+  const exigirEquipa = async (p: FastifyRequest) => { const u = await exigir(p); if (!u.equipa) throw new ErroHttp(404, "Recurso inexistente."); return u; };
+  app.get("/v1/pagamentos/:id/comprovativo", async (p, r) => {
+    const u = await exigir(p);
+    const f = await ficheiroDe(pid(p));
+    if (!f || (f.org_id !== u.org_id && !u.equipa)) throw new ErroHttp(404, "Comprovativo inexistente.");
+    return r.type(f.tipo).header("content-disposition", `inline; filename="comprovativo.${f.tipo.split("/")[1]}"`).header("x-content-type-options", "nosniff").header("content-security-policy", "default-src 'none'; sandbox").header("cache-control", "private, no-store").send(Buffer.from(f.dados, "base64"));
+  });
+  app.get("/v1/equipa/pagamentos", async (p) => { await exigirEquipa(p); return { pagamentos: await paraEquipa() }; });
+  app.post("/v1/equipa/pagamentos/:id", async (p) => {
+    const u = await exigirEquipa(p);
+    const d = z.object({ aceitar: z.boolean(), motivo: texto(300).default("") }).parse(p.body);
+    if (!d.aceitar && d.motivo.length < 3) throw new ErroHttp(422, "Diga ao cliente porque foi recusado.");
+    if (!await decidir(pid(p), u.id, d.aceitar, d.motivo)) throw new ErroHttp(409, "Este comprovativo já foi tratado.");
     return { ok: true };
   });
 
@@ -249,9 +288,9 @@ export function criarApp(registo = false) {
   });
   app.get("/v1/notificacoes", async (p) => {
     const u = await exigir(p);
-    const [ps, fs, lidos] = await Promise.all([listar(u.org_id), listarProformas(u.org_id), varios<{ aviso_id: string }>("SELECT aviso_id FROM avisos_lidos WHERE utilizador_id = ?", u.id)]);
+    const [subs, ps, fs, lidos] = await Promise.all([alertasSubscricao(u.org_id, !!u.equipa), listar(u.org_id), listarProformas(u.org_id), varios<{ aviso_id: string }>("SELECT aviso_id FROM avisos_lidos WHERE utilizador_id = ?", u.id)]);
     const vistos = new Set(lidos.map((l) => l.aviso_id));
-    return { alertas: ordenarAlertas([...alertas(ps), ...alertasProformas(fs)]).map((a) => ({ ...a, lido: vistos.has(a.id) })) };
+    return { alertas: ordenarAlertas([...subs, ...alertas(ps), ...alertasProformas(fs)]).map((a) => ({ ...a, lido: vistos.has(a.id) })) };
   });
   app.post("/v1/notificacoes/lidas", async (p) => {
     const u = await exigir(p);

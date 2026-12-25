@@ -36,7 +36,13 @@ CREATE TABLE IF NOT EXISTS proformas (
   total REAL NOT NULL, token TEXT NOT NULL UNIQUE, criado_em TEXT NOT NULL, enviada_em TEXT, vence_em TEXT, respondida_em TEXT, respondida_por TEXT, paga_em TEXT, UNIQUE (org_id, numero));
 CREATE TABLE IF NOT EXISTS avisos_lidos (
   utilizador_id TEXT NOT NULL REFERENCES utilizadores(id) ON DELETE CASCADE, aviso_id TEXT NOT NULL, lido_em TEXT NOT NULL, PRIMARY KEY (utilizador_id, aviso_id));
-CREATE TABLE IF NOT EXISTS planos_org (org_id TEXT PRIMARY KEY REFERENCES organizacoes(id) ON DELETE CASCADE, plano TEXT NOT NULL, desde TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS planos_org (org_id TEXT PRIMARY KEY REFERENCES organizacoes(id) ON DELETE CASCADE, plano TEXT NOT NULL, desde TEXT NOT NULL, ate TEXT);
+CREATE TABLE IF NOT EXISTS equipa (utilizador_id TEXT PRIMARY KEY REFERENCES utilizadores(id) ON DELETE CASCADE, desde TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS pagamentos (
+  id TEXT PRIMARY KEY, org_id TEXT NOT NULL REFERENCES organizacoes(id) ON DELETE CASCADE, utilizador_id TEXT NOT NULL REFERENCES utilizadores(id) ON DELETE CASCADE,
+  plano TEXT NOT NULL, valor REAL NOT NULL, estado TEXT NOT NULL, motivo TEXT NOT NULL, ficheiro TEXT NOT NULL, tipo TEXT NOT NULL, dados TEXT NOT NULL,
+  criado_em TEXT NOT NULL, decidido_em TEXT, decidido_por TEXT, decisao TEXT);
+CREATE INDEX IF NOT EXISTS i_pagamentos ON pagamentos(org_id, criado_em);
 CREATE TABLE IF NOT EXISTS telefones (
   utilizador_id TEXT PRIMARY KEY REFERENCES utilizadores(id) ON DELETE CASCADE, numero TEXT NOT NULL, verificado_em TEXT, dia TEXT NOT NULL, envios INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS leituras_ia (

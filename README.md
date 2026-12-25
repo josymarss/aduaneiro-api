@@ -59,6 +59,17 @@ Limites, preços e a conta de custos estão em `src/planos.ts`. Para mudar o pla
 node --env-file-if-exists=.env scripts/plano.ts email@exemplo.com despachante
 ```
 
+### Pagamentos
+
+O cliente paga por Multicaixa Express e envia o comprovativo em «Subscrição». Uma pessoa da equipa confirma em «Pagamentos» e o plano fica activo por um mês. A API nunca cobra nem move dinheiro.
+
+- `PAGAMENTO_EXPRESS`, `PAGAMENTO_TITULAR` e, se quiser, `PAGAMENTO_IBAN`: os dados mostrados ao cliente.
+- Para dar a uma conta o direito de confirmar pagamentos:
+
+```bash
+node --env-file-if-exists=.env scripts/equipa.ts email@exemplo.com
+```
+
 ## Organização
 
 | Ficheiro | Papel |
@@ -69,6 +80,7 @@ node --env-file-if-exists=.env scripts/plano.ts email@exemplo.com despachante
 | `src/assistente/` | Extracção (IA ou regras), classificação e resposta |
 | `src/assistente/memoria.ts` | Leituras guardadas, códigos confirmados e limites de IA |
 | `src/planos.ts` | Planos, limites e custos |
+| `src/subscricoes.ts` | Subscrição, comprovativos e confirmação |
 | `src/telefone.ts` | Validação do telefone com o Twilio |
 | `src/db.ts` | Base de dados: SQLite, Turso ou Supabase |
 | `src/documentos/` | Documento Único, simulação, licença, instruções e lista, em PDF e DOCX |

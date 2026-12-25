@@ -34,12 +34,12 @@ export async function fecharSessao(pedido: FastifyRequest, resposta: FastifyRepl
   resposta.header("set-cookie", `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${seguro()}`);
 }
 
-export type Utilizador = { id: string; nome: string; email: string; org_id: string; org_nome: string; nif: string; endereco: string; cedula: string; demo: number; licoes: string; visita: number };
+export type Utilizador = { id: string; nome: string; email: string; org_id: string; org_nome: string; nif: string; endereco: string; cedula: string; demo: number; licoes: string; visita: number; equipa: number | null };
 export async function utilizadorAtual(pedido: FastifyRequest): Promise<Utilizador | undefined> {
   const t = lerCookie(pedido);
   if (!t) return undefined;
   return um<Utilizador>(
-    `SELECT u.id, u.nome, u.email, u.org_id, u.licoes, u.visita, o.nome AS org_nome, o.nif, o.endereco, o.cedula, o.demo
+    `SELECT u.id, u.nome, u.email, u.org_id, u.licoes, u.visita, o.nome AS org_nome, o.nif, o.endereco, o.cedula, o.demo, (SELECT 1 FROM equipa e WHERE e.utilizador_id = u.id) AS equipa
      FROM sessoes s JOIN utilizadores u ON u.id = s.utilizador_id JOIN organizacoes o ON o.id = u.org_id WHERE s.hash = ? AND s.expira_em > ?`, hash(t), agora());
 }
 
