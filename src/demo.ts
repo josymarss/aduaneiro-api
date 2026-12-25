@@ -35,7 +35,8 @@ export async function criarDemonstracao(): Promise<string> {
     [`DELETE FROM sessoes WHERE utilizador_id IN (SELECT id FROM utilizadores WHERE org_id IN ${antigas})`, limite],
     [`DELETE FROM avisos_lidos WHERE utilizador_id IN (SELECT id FROM utilizadores WHERE org_id IN ${antigas})`, limite],
     [`DELETE FROM eventos WHERE processo_id IN (SELECT id FROM processos WHERE org_id IN ${antigas})`, limite],
-    ...["proformas", "documentos", "processos", "clientes", "taxas", "utilizadores"].map((t): Comando => [`DELETE FROM ${t} WHERE org_id IN ${antigas}`, limite]),
+    [`DELETE FROM telefones WHERE utilizador_id IN (SELECT id FROM utilizadores WHERE org_id IN ${antigas})`, limite],
+    ...["leituras_ia", "memoria_codigos", "consumo_ia", "planos_org", "proformas", "documentos", "processos", "clientes", "taxas", "utilizadores"].map((t): Comando => [`DELETE FROM ${t} WHERE org_id IN ${antigas}`, limite]),
     ["DELETE FROM organizacoes WHERE demo = 1 AND criado_em < ?", limite],
   ];
   const org = id(), utilizador = id(), quando = agora();

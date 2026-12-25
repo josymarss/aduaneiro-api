@@ -49,7 +49,7 @@ export type NovaProforma = { processo_id?: string | null; cliente_id?: string | 
 export function comandoCriar(org: string, d: NovaProforma, extra: Partial<Pick<Registo, "estado" | "criado_em" | "enviada_em" | "respondida_em" | "respondida_por" | "paga_em">> = {}): { id: string; comando: [string, ...Valor[]] } {
   const novo = id(), quando = extra.criado_em ?? agora(), prefixo = `PP ${quando.slice(0, 4)}/`;
   return { id: novo, comando: [
-    `INSERT INTO proformas VALUES (?,?,?,?,(SELECT ? || printf('%04d', COALESCE(MAX(CAST(substr(numero, 9) AS INTEGER)), 0) + 1) FROM proformas WHERE org_id = ? AND numero LIKE ?),?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO proformas VALUES (?,?,?,?,(SELECT ? || quatro(COALESCE(MAX(CAST(substr(numero, 9) AS INTEGER)), 0) + 1) FROM proformas WHERE org_id = ? AND numero LIKE ?),?,?,?,?,?,?,?,?,?,?,?)`,
     novo, org, d.processo_id ?? null, d.cliente_id ?? null, prefixo, org, `${prefixo}%`, extra.estado ?? "rascunho", JSON.stringify(d.linhas), d.notas ?? "", somar(d.linhas).total, randomBytes(24).toString("base64url"),
     quando, extra.enviada_em ?? null, d.vence_em ?? null, extra.respondida_em ?? null, extra.respondida_por ?? null, extra.paga_em ?? null] };
 }

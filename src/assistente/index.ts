@@ -5,7 +5,7 @@ import { formatarCodigo, pesquisar, resolverCodigo, type Resultado } from "../pa
 import { estancias, paises } from "../regras.ts";
 import { kz, numero, termos } from "../texto.ts";
 import { extrairPorRegras, type Extraccao } from "./extraccao.ts";
-import { extrairComIa, iaDisponivel } from "./openai.ts";
+import { chaveMercadoria, codigosConfirmados, impressao, ler, leituraGuardada, SemIa, type ContextoIa } from "./memoria.ts";
 
 export type Alternativa = Pick<Resultado, "codigo" | "descricao" | "direitos" | "confianca">;
 export type Resposta = {
@@ -41,29 +41,60 @@ const juntar = (novo: Extraccao, antes: Extraccao | null): Extraccao => {
   return r;
 };
 
-export async function responder(p: { mensagem: string; anexo: string | null; anterior: Extraccao | null; confirmadas: TaxasConfirmadas }): Promise<Resposta> {
+/** «muda para o Lobito», «frete 1.500»: uma correcção curta de um campo lê-se aqui, sem gastar IA. */
+function correcaoSimples(mensagem: string, anterior: Extraccao | null): Extraccao | null {
+  if (!anterior || mensagem.length > 60 || !/^\s*(muda|mude|altera|altere|troca|troque|frete|seguro|c[âa]mbio|incoterm|origem|porto|para|por|via)\b/i.test(mensagem) || /\b(e|item|itens|linha|mercadoria|c[óo]digo|quantidade|valor|pre[çc]o)\b|[,;]\s/i.test(mensagem)) return null;
+  const novo = extrairPorRegras(mensagem);
+  const mudou = (["via", "incoterm", "cambio", "frete", "seguro", "origem", "estancia"] as const).filter((k) => novo[k] !== null);
+  const junto = juntar(novo, anterior);
+  return mudou.length === 1 && JSON.stringify(junto.itens) === JSON.stringify(anterior.itens) ? junto : null;
+}
+
+/** `documento` é a chave de um ficheiro digitalizado já lido; `anexo` é o texto de uma factura. */
+export async function responder(p: { mensagem: string; anexo: string | null; documento?: string | null; anterior: Extraccao | null; confirmadas: TaxasConfirmadas; ia: ContextoIa }): Promise<Resposta> {
   const vazia = { extraccao: p.anterior, simulacao: null, classificacao: [], faltam: [] };
   let motor: Resposta["motor"] = "regras";
-  if (!p.anexo) {
+  const comDocumento = !!(p.anexo || p.documento);
+  if (!comDocumento) {
     const texto = explicar(p.mensagem);
     if (texto) return { motor, texto, ...vazia };
   }
 
   let ex: Extraccao | null = null;
-  let falhaIa = false;
-  if (iaDisponivel()) {
-    try { ex = await extrairComIa(p.mensagem, p.anexo, p.anterior); motor = "openai"; }
-    catch (erro) { falhaIa = true; console.error("IA indisponível, a usar o motor de regras:", erro instanceof Error ? erro.message : erro); }
+  let avisoIa = "";
+  let base = p.anterior;
+  // O documento é lido uma só vez, sozinho. Depois, só segue para a IA o resumo em JSON, nunca o documento outra vez.
+  let lido = p.documento ? await leituraGuardada(p.ia.org, p.documento) : null;
+  if (p.documento && !lido) throw new ErroNegocio("Este documento já não está guardado. Junte-o outra vez.");
+  try {
+    if (p.anexo) lido = await ler(p.ia, impressao("texto", p.anexo), { texto: p.anexo });
+    if (lido) { base = ex = juntar(lido, p.anterior); motor = "openai"; }
+    if (!lido || !/^\s*(analis\w*|l[êe]|ler|v[êe])?\s*(est[ea]\s+)?(factura|fatura|documento|ficheiro)?\s*[.!]?\s*$/i.test(p.mensagem)) {
+      const simples = correcaoSimples(p.mensagem, base);
+      ex = simples ?? await ler(p.ia, impressao("mensagem", p.mensagem.trim(), JSON.stringify(base)), { mensagem: p.mensagem, anterior: base });
+      if (!simples) motor = "openai";
+    }
+  } catch (erro) {
+    if (erro instanceof SemIa) avisoIa = erro.avisar ? erro.message : "";
+    else { avisoIa = "O serviço de IA não respondeu. Usei o motor de regras local."; console.error("IA indisponível, a usar o motor de regras:", erro instanceof Error ? erro.message : erro); }
+    ex = juntar(extrairPorRegras([p.mensagem, lido ? null : p.anexo].filter(Boolean).join("\n")), base);
   }
-  ex ??= juntar(extrairPorRegras([p.mensagem, p.anexo].filter(Boolean).join("\n")), p.anterior);
+  ex = { ...ex!, itens: ex!.itens.map((i) => ({ ...i })) };
   ex.itens = ex.itens.filter((i) => i.descricao).slice(0, 60);
   if (!ex.itens.length) {
-    return { motor, ...vazia, texto: "Não identifiquei nenhuma mercadoria. Diga o que vai importar, a quantidade e o valor. Por exemplo: «500 sacos de 25 kg de arroz da Tailândia, 9.000 USD FOB, frete 1.200, para Luanda»." };
+    return { motor, ...vazia, texto: `${avisoIa ? `${avisoIa} ` : ""}Não identifiquei nenhuma mercadoria. Diga o que vai importar, a quantidade e o valor. Por exemplo: «500 sacos de 25 kg de arroz da Tailândia, 9.000 USD FOB, frete 1.200, para Luanda».` };
   }
 
+  // O código que este despachante já confirmou para a mesma mercadoria vale mais do que uma nova proposta.
+  const jaEscolhidos = new Set((p.anterior?.itens ?? []).filter((i) => i.codigo).map((i) => chaveMercadoria(i.descricao)));
+  const confirmados = await codigosConfirmados(p.ia.org, ex.itens.map((i) => i.descricao));
+  const codigoNaMensagem = /\b\d{4}\.\d{2}\b/.test(p.mensagem);
   let classificacao = ex.itens.map((i) => {
     const alternativas = pesquisar(i.descricao, 5).map(alternativa);
     const escrito = i.codigo ?? i.descricao.match(/\b\d{4}\.?\d{2}(?:\.?\d{2})?\b/)?.[0] ?? null;
+    const chave = chaveMercadoria(i.descricao);
+    const lembrado = !codigoNaMensagem && !jaEscolhidos.has(chave) && confirmados.has(chave) ? resolverCodigo(confirmados.get(chave)!) : undefined;
+    if (lembrado) return { descricao: i.descricao, codigo: lembrado.codigo, confianca: 0.97, alternativas };
     const proposto = escrito && formatarCodigo(escrito) ? resolverCodigo(escrito) : undefined;
     const melhor = alternativas[0];
     // Uma escolha já feita ou a proposta da IA prevalece; senão, a melhor pesquisa acima do limiar.
@@ -73,13 +104,13 @@ export async function responder(p: { mensagem: string; anexo: string | null; ant
   });
   ex.itens.forEach((i, n) => { i.codigo = classificacao[n].codigo; });
   // Numa factura há linhas que não são mercadoria (número, cidade): saem se não tiverem código, preço nem quantidade.
-  if (p.anexo && classificacao.some((c) => c.codigo)) {
+  if (comDocumento && classificacao.some((c) => c.codigo)) {
     const fica = ex.itens.map((i) => !!i.codigo || i.valor !== null || i.quantidade !== 1);
     ex.itens = ex.itens.filter((_, n) => fica[n]);
     classificacao = classificacao.filter((_, n) => fica[n]);
   }
 
-  if (!p.anexo && classificacao.every((c) => !c.codigo) && ex.itens.every((i) => i.valor === null && i.quantidade === 1)) {
+  if (!comDocumento && classificacao.every((c) => !c.codigo) && ex.itens.every((i) => i.valor === null && i.quantidade === 1)) {
     return { motor, ...vazia, texto: `Não encontrei «${ex.itens[0].descricao}» na Pauta. Descreva a mercadoria pelo material e pela função, com quantidade, valor e origem. Também respondo a perguntas como «O que é o CNCA?».` };
   }
   const faltam: string[] = [];
@@ -111,7 +142,7 @@ export async function responder(p: { mensagem: string; anexo: string | null; ant
   }
 
   const partes: string[] = [];
-  if (falhaIa) partes.push("O serviço de IA não respondeu. Usei o motor de regras local.");
+  if (avisoIa) partes.push(avisoIa);
   if (simulacao) {
     const n = simulacao.linhas.length;
     const local = estancias.find((x) => x.codigo === operacao.estancia)!.nome;

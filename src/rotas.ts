@@ -4,6 +4,7 @@ import { extractText, getDocumentProxy } from "unpdf";
 import { z } from "zod";
 import { glossario, licoes } from "./academia.ts";
 import { responder } from "./assistente/index.ts";
+import { consumo, esquecer, impressao, ler, SemIa, type ContextoIa } from "./assistente/memoria.ts";
 import { iaDisponivel } from "./assistente/openai.ts";
 import { calcular, ErroNegocio } from "./calculo.ts";
 import { obterCambio } from "./cambio.ts";
@@ -14,9 +15,11 @@ import { construir, tiposDocumento, type Documento, type Partes, type TipoDocume
 import { gerarPdf } from "./documentos/pdf.ts";
 import { alertasProformas, comandoCriar, documentoProforma, editarProforma, estadosProforma, listarProformas, mudarEstado, obterProforma, obterPublica, podePassar, resumoProformas, sugerir, tiposLinha } from "./proformas.ts";
 import { cobertura, formatarCodigo, pesquisar, resolverCodigo, todos, type Artigo } from "./pauta.ts";
+import { ePlano, planos, type Plano } from "./planos.ts";
 import { alertas, atualizar, canais, criar, estados, eventosDe, evento, listar, obter, ordenarAlertas, painel, taxasDaOrg } from "./processos.ts";
 import { codigosEstancia, codigosIncoterm, codigosRegime, codigosVia, estancias, incoterms, moedas, paises, regimes, restricoes, taxaIva, vias } from "./regras.ts";
 import { abrirSessao, cifrarSenha, conferirSenha, fecharSessao, limitar, utilizadorAtual, type Utilizador } from "./seguranca.ts";
+import { confirmarCodigo, enviarCodigo, normalizarTelefone, telefoneDe, telefoneDisponivel } from "./telefone.ts";
 
 class ErroHttp extends Error {
   estado: number;
@@ -121,6 +124,46 @@ export function criarApp(registo = false) {
     return publico(await exigir(p));
   });
 
+  // --- Plano e telefone ------------------------------------------------------
+  const planoDe = async (u: Utilizador): Promise<Plano> => { const l = await um<{ plano: string }>("SELECT plano FROM planos_org WHERE org_id = ?", u.org_id); return l && ePlano(l.plano) ? l.plano : "iniciante"; };
+  /** A demonstração é pública e sem conta: nunca gasta IA. Com o Twilio activo, a IA pede o telefone validado. */
+  const contextoIa = async (u: Utilizador): Promise<ContextoIa> => ({
+    org: u.org_id, limite: planos[await planoDe(u)].analises,
+    bloqueio: u.demo ? { texto: "A leitura com IA está disponível depois de criar conta.", avisar: false }
+      : telefoneDisponivel() && !(await telefoneDe(u.id))?.verificado_em ? { texto: "Para usar a IA, valide o telefone em «Conta e empresa». Respondi com o motor de regras.", avisar: true } : null,
+  });
+  app.get("/v1/plano", async (p) => {
+    const u = await exigir(p);
+    const [plano, t, c] = await Promise.all([planoDe(u), telefoneDe(u.id), consumo(u.org_id)]);
+    return { plano, nome: planos[plano].nome, preco: planos[plano].preco, limite: planos[plano].analises, ...c, telefone: { disponivel: telefoneDisponivel() && !u.demo, numero: t?.numero ?? null, verificado: !!t?.verificado_em } };
+  });
+  app.delete("/v1/ia/memoria", async (p) => { await esquecer((await exigir(p)).org_id); return { ok: true }; });
+  const comTelefone = async (p: FastifyRequest) => {
+    const u = await exigir(p);
+    if (u.demo) throw new ErroHttp(403, "Crie uma conta para validar o telefone.");
+    if (!telefoneDisponivel()) throw new ErroHttp(503, "A validação por telefone ainda não está activa.");
+    return u;
+  };
+  app.post("/v1/telefone/enviar", async (p) => {
+    const u = await comTelefone(p);
+    const numero = normalizarTelefone(z.object({ telefone: texto(30, 9) }).parse(p.body).telefone);
+    if (!numero) throw new ErroHttp(422, "Indique um telemóvel de Angola, com 9 algarismos a começar por 9.");
+    const r = await enviarCodigo(u.id, numero);
+    if (r === "usado") throw new ErroHttp(409, "Este número já está associado a outra conta.");
+    if (r === "limite") throw new ErroHttp(429, "Já não pode pedir mais códigos hoje. Tente amanhã.");
+    if (r === "falhou") throw new ErroHttp(502, "Não foi possível enviar o SMS. Tente mais tarde.");
+    return { ok: true, numero };
+  });
+  app.post("/v1/telefone/confirmar", async (p) => {
+    const u = await comTelefone(p);
+    travar(`codigo:${u.id}`, 10, 600);
+    const r = await confirmarCodigo(u.id, z.object({ codigo: z.string().trim().regex(/^\d{4,10}$/, "O código só tem algarismos") }).parse(p.body).codigo);
+    if (r === "usado") throw new ErroHttp(409, "Este número já está associado a outra conta.");
+    if (r === "falhou") throw new ErroHttp(502, "Não foi possível confirmar o código. Tente mais tarde.");
+    if (r === "errado") throw new ErroHttp(422, "Código errado ou caducado.");
+    return { ok: true };
+  });
+
   // --- Pauta e cálculo -------------------------------------------------------
   app.get("/v1/pauta", async (p) => {
     const u = await exigir(p);
@@ -138,7 +181,7 @@ export function criarApp(registo = false) {
     const antes = await um<{ direitos: number | null; iec: number | null }>("SELECT direitos, iec FROM taxas WHERE org_id = ? AND codigo = ?", u.org_id, a.codigo);
     const novo = { direitos: d.direitos === undefined ? (antes?.direitos ?? null) : d.direitos, iec: d.iec === undefined ? (antes?.iec ?? null) : d.iec };
     if (novo.direitos === null && novo.iec === null) await correr("DELETE FROM taxas WHERE org_id = ? AND codigo = ?", u.org_id, a.codigo);
-    else await correr("INSERT INTO taxas VALUES (?,?,?,?,?) ON CONFLICT DO UPDATE SET direitos = excluded.direitos, iec = excluded.iec, atualizado_em = excluded.atualizado_em", u.org_id, a.codigo, novo.direitos, novo.iec, agora());
+    else await correr("INSERT INTO taxas VALUES (?,?,?,?,?) ON CONFLICT (org_id, codigo) DO UPDATE SET direitos = excluded.direitos, iec = excluded.iec, atualizado_em = excluded.atualizado_em", u.org_id, a.codigo, novo.direitos, novo.iec, agora());
     return detalhe(a, await taxasDaOrg(u.org_id));
   });
   app.get("/v1/cambio/:id", async (p) => { await exigir(p); return { cambio: await obterCambio(z.enum(moedas).parse(pid(p))) }; });
@@ -148,10 +191,21 @@ export function criarApp(registo = false) {
   app.post("/v1/assistente", async (p) => {
     const u = await exigir(p);
     travar(`assistente:${u.id}`, 40, 600);
-    const d = z.object({ mensagem: texto(6000, 1), anexo: z.string().max(60_000).nullable().default(null), anterior: extraccao.nullable().default(null) }).parse(p.body);
-    return responder({ ...d, confirmadas: await taxasDaOrg(u.org_id) });
+    const d = z.object({ mensagem: texto(6000, 1), anexo: z.string().max(60_000).nullable().default(null), documento: z.string().regex(/^[0-9a-f]{64}$/).nullable().default(null), anterior: extraccao.nullable().default(null) }).parse(p.body);
+    return responder({ ...d, confirmadas: await taxasDaOrg(u.org_id), ia: await contextoIa(u) });
   });
-  /** Lê o texto da factura e devolve-o. O ficheiro não fica guardado. */
+  /** Um ficheiro sem texto vai à IA uma vez. Fica guardado o que se leu, nunca o ficheiro. */
+  const lerDigitalizado = async (u: Utilizador, nome: string, tipo: "application/pdf" | "image/jpeg" | "image/png", dados: Uint8Array) => {
+    const documento = impressao("ficheiro", dados);
+    try { await ler(await contextoIa(u), documento, { ficheiro: { nome, tipo, dados } }); }
+    catch (e) {
+      const motivo = e instanceof SemIa ? e.message.replace(" Respondi com o motor de regras.", "") : "A leitura não correu bem.";
+      if (!(e instanceof SemIa)) console.error("Falhou a leitura do ficheiro:", e instanceof Error ? e.message : e);
+      throw new ErroHttp(422, `Este ficheiro é uma imagem, sem texto. ${motivo} Também pode escrever os dados na mensagem.`);
+    }
+    return { nome, texto: "", documento };
+  };
+  /** Lê a factura e devolve o texto. O ficheiro não fica guardado. */
   app.post("/v1/assistente/anexo", async (p) => {
     const u = await exigir(p);
     travar(`anexo:${u.id}`, 20, 600);
@@ -159,13 +213,19 @@ export function criarApp(registo = false) {
     if (!f) throw new ErroHttp(400, "Escolha um ficheiro.");
     const dados = await f.toBuffer();
     let conteudo: string;
+    if (dados.subarray(0, 3).toString("hex") === "ffd8ff") return lerDigitalizado(u, f.filename, "image/jpeg", dados);
+    if (dados.subarray(0, 4).toString("hex") === "89504e47") return lerDigitalizado(u, f.filename, "image/png", dados);
+    let paginas = 0;
     if (dados.subarray(0, 5).toString("latin1") === "%PDF-") {
-      try { conteudo = (await extractText(await getDocumentProxy(new Uint8Array(dados)), { mergePages: true })).text; }
+      try { const pdf = await getDocumentProxy(new Uint8Array(dados)); paginas = pdf.numPages; conteudo = (await extractText(pdf, { mergePages: true })).text; }
       catch { throw new ErroHttp(422, "Não foi possível ler este PDF."); }
-      if (conteudo.trim().length < 20) throw new ErroHttp(422, "Este PDF é uma imagem digitalizada, sem texto. Escreva os dados na mensagem.");
+      if (conteudo.trim().length < 20) {
+        if (paginas > 20) throw new ErroHttp(422, "Este PDF digitalizado tem mais de 20 páginas. Junte só as páginas da factura.");
+        return lerDigitalizado(u, f.filename, "application/pdf", dados);
+      }
     } else if (/\.(txt|csv)$/i.test(f.filename)) conteudo = dados.toString("utf8");
-    else throw new ErroHttp(415, "Envie a factura em PDF, TXT ou CSV.");
-    return { nome: f.filename, texto: conteudo.slice(0, 60_000) };
+    else throw new ErroHttp(415, "Envie a factura em PDF, JPG, PNG, TXT ou CSV.");
+    return { nome: f.filename, texto: conteudo.slice(0, 60_000), documento: null };
   });
 
   // --- Processos -------------------------------------------------------------

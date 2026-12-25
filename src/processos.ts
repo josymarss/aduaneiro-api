@@ -1,3 +1,4 @@
+import { comandosAprender } from "./assistente/memoria.ts";
 import { calcular, type Operacao, type Simulacao, type TaxasConfirmadas } from "./calculo.ts";
 import { agora, id, lote, um, varios, type Comando, type Valor } from "./db.ts";
 
@@ -41,7 +42,7 @@ export function comandosCriar(org: string, d: NovoProcesso, taxas: TaxasConfirma
   const quando = extra.criado ?? agora();
   const prefixo = `ADU-${quando.slice(0, 4)}-`;
   return { id: pid, comandos: [
-    [`INSERT INTO processos VALUES (?,?,(SELECT ? || printf('%04d', COALESCE(MAX(CAST(substr(referencia, 10) AS INTEGER)), 0) + 1) FROM processos WHERE org_id = ? AND referencia LIKE ?),?,?,?,?,?,?,?,?,?,?,?,?)`,
+    [`INSERT INTO processos VALUES (?,?,(SELECT ? || quatro(COALESCE(MAX(CAST(substr(referencia, 10) AS INTEGER)), 0) + 1) FROM processos WHERE org_id = ? AND referencia LIKE ?),?,?,?,?,?,?,?,?,?,?,?,?)`,
       pid, org, prefixo, org, `${prefixo}%`, d.titulo, d.cliente_id ?? null, extra.estado ?? "rascunho", extra.canal ?? null, d.chegada ?? null, d.fornecedor ?? "",
       JSON.stringify(d.transporte ?? {}), JSON.stringify(extra.recebidos ?? []), JSON.stringify(d.operacao), JSON.stringify(calcular(d.operacao, taxas)), quando, quando],
     evento(pid, "Processo criado", quando),
@@ -49,7 +50,7 @@ export function comandosCriar(org: string, d: NovoProcesso, taxas: TaxasConfirma
 }
 export async function criar(org: string, d: NovoProcesso) {
   const { id: pid, comandos } = comandosCriar(org, d, await taxasDaOrg(org));
-  await lote(comandos);
+  await lote([...comandos, ...comandosAprender(org, d.operacao.itens)]);
   return pid;
 }
 
@@ -77,6 +78,7 @@ export async function atualizar(org: string, p: Processo, m: Partial<NovoProcess
   await lote([
     [`UPDATE processos SET ${campos.map(([c]) => `${c} = ?`).join(", ")} WHERE id = ? AND org_id = ?`, ...campos.map(([, v]) => v), p.id, org],
     ...notas.map((n) => evento(p.id, n)),
+    ...(m.operacao ? comandosAprender(org, m.operacao.itens) : []),
   ]);
 }
 
